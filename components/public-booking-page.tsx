@@ -7,6 +7,7 @@ import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
 import { bookingLogoUrl } from "../lib/public-booking-branding";
 import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
+import { NocturnoBookingConfirmation, type BookingConfirmation } from "./nocturno-booking-confirmation";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const QUICK_DATE_COUNT = 5;
@@ -16,7 +17,6 @@ type SpecialLunchNotice = { date: string; title: string; introduction: string; b
 type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; portalBranding?: { logoPath: string | null; displayName: string | null }; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
 type Slot = { time: string; departureTime?: string };
 type CalendarDateStatus = "unavailable" | "available" | "whatsapp-only";
-type Confirmation = { status?: string; deposit?: { requiredAmount: string; dueAt?: string; instructions?: { bankAlias?: string; bankCbu?: string; bankHolder?: string } }; code: string; branch: string; date: string; time: string; partySize: number };
 
 type BookingTheme = {
   key: PublicThemeKey;
@@ -274,7 +274,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const [nocturnoDateStatus, setNocturnoDateStatus] = useState<CalendarDateStatus>("unavailable");
   const [nocturnoQuickPage, setNocturnoQuickPage] = useState(0);
   const [fullName, setFullName] = useState(""); const [phone, setPhone] = useState(""); const [notes, setNotes] = useState("");
-  const [loading, setLoading] = useState(true); const [slotsLoading, setSlotsLoading] = useState(false); const [validating, setValidating] = useState(false); const [error, setError] = useState(""); const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [loading, setLoading] = useState(true); const [slotsLoading, setSlotsLoading] = useState(false); const [validating, setValidating] = useState(false); const [error, setError] = useState(""); const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
   const bookingContent = useRef<HTMLDivElement>(null);
   const previousStep = useRef(step);
   const theme = THEMES[profile?.publicTheme || "classic"] || THEMES.classic;
@@ -488,19 +488,19 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
 
       {step === 4 ? <section className="space-y-5"><Heading theme={theme} title="Tus datos" text={detailsSummary} /><Field theme={theme} label="Nombre y apellido"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className={theme.input} autoComplete="name" /></Field><Field theme={theme} label="Teléfono"><input value={phone} onChange={(event) => setPhone(event.target.value)} className={theme.input} inputMode="tel" autoComplete="tel" /></Field>{profile.commentsEnabled ? <Field theme={theme} label="Comentarios (opcional)"><textarea value={notes} onChange={(event) => setNotes(event.target.value)} className={cn(theme.input, "min-h-24")} /></Field> : null}</section> : null}
 
-      {step === 5 ? <section className="py-6 text-center">
+      {step === 5 && nocturno && confirmation ? <NocturnoBookingConfirmation confirmation={confirmation} whatsappUrl={whatsappUrl} /> : null}
+
+      {step === 5 && !nocturno ? <section className="py-6 text-center">
         <CheckCircle2 className="mx-auto h-16 w-16" style={{ color: accent }} />
-        <h2 tabIndex={nocturno ? -1 : undefined} className={theme.confirmTitle}>
+        <h2 className={theme.confirmTitle}>
           {confirmation?.status === "pending" ? "Reserva pendiente de seña" : "Reserva confirmada"}
         </h2>
         <p className={cn("mt-3", theme.muted)}>{confirmation?.status === "pending" ? "Conservamos tu lugar. El equipo revisará la seña y confirmará la reserva manualmente." : "Tu reserva fue registrada correctamente."}</p>
         <div className={theme.summary}>
           <b>{confirmation?.branch}</b>
-          <p className="mt-2">{nocturno
-            ? `${formatArgentinaDate(confirmation?.date)} a las ${confirmation?.time}`
-            : <>{confirmation?.date} · {confirmation?.time}</>}</p>
+          <p className="mt-2">{confirmation?.date} · {confirmation?.time}</p>
           <p>{confirmation?.partySize} personas</p>
-          <p className="mt-4 text-sm font-bold" style={nocturno ? undefined : { color: accent }}>Código: {confirmation?.code}</p>
+          <p className="mt-4 text-sm font-bold" style={{ color: accent }}>Código: {confirmation?.code}</p>
         </div>
         {confirmation?.deposit && <div className="mx-auto mt-4 max-w-md rounded-2xl border p-4 text-left">
           <p>Seña requerida: $ {Number(confirmation.deposit.requiredAmount).toLocaleString("es-AR")}</p>
