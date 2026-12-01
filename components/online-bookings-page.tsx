@@ -1,11 +1,12 @@
 "use client";
 import { Copy, ExternalLink, Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { bookingLogoUrl } from "../lib/public-booking-branding";
+import { bookingLogoUrl, DEFAULT_BOOKING_LOGO_APPEARANCE, type BookingLogoAppearance } from "../lib/public-booking-branding";
 import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 import { WorkspaceShell } from "./workspace-shell";
 import { useWorkspace } from "./workspace-provider";
 import { SpecialServicesEditor, type SpecialService } from "./special-services-editor";
+import { PublicBookingLogo } from "./public-booking-logo";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const PUBLIC_BOOKING_ORIGIN = process.env.NEXT_PUBLIC_PUBLIC_BOOKING_ORIGIN?.replace(/\/$/, "");
 const days = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
@@ -19,7 +20,7 @@ const publicThemes: Array<{ key: PublicThemeKey; label: string; description: str
 const accentPresets = ["#FF5A00", "#7B2D26", "#C9A227", "#1F6F5C", "#1D4ED8", "#111827"];
 type Window = { branchId: string; weekday: number; service: "lunch" | "dinner"; isEnabled: boolean; startTime: string; endTime: string; intervalMin: number };
 type ExceptionWindow = Omit<Window, "branchId" | "weekday" | "isEnabled">; type Exception = { branchId: string; serviceDate: string; type: string; windows: ExceptionWindow[] };
-type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; publicLogoPath?: string | null; publicDisplayName?: string | null; showPublicName?: boolean; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
+type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; publicLogoPath?: string | null; publicLogoSize?: BookingLogoAppearance["size"]; publicLogoBackground?: BookingLogoAppearance["background"]; publicLogoContrast?: BookingLogoAppearance["contrast"]; publicDisplayName?: string | null; showPublicName?: boolean; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
 type Config = { restaurant: { slug: string; name: string; branches: { id: string; name: string; onlineBookingDurationMinutes: number }[] }; settings: Settings; bookingWindows: Window[]; exceptions: Exception[] };
 type UpdateSettings = (key: keyof Settings, value: string | boolean | number | null) => void;
 type Draft = { branchId: string; serviceDate: string; rows: SpecialService[]; savedRows: SpecialService[]; allRows: SpecialService[]; loading: boolean };
@@ -98,8 +99,13 @@ function Public({ config, url, update, uploadLogo, brandingBusy }: { config: Con
   </section>;
 }
 function PublicBranding({ config, update, uploadLogo, busy }: { config: Config; update: UpdateSettings; uploadLogo: (file: File) => Promise<void>; busy: boolean }) {
-  const { publicLogoPath, publicDisplayName, showPublicName } = config.settings;
+  const { publicLogoPath, publicLogoSize, publicLogoBackground, publicLogoContrast, publicDisplayName, showPublicName } = config.settings;
   const logo = bookingLogoUrl(publicLogoPath, API_URL);
+  const appearance: BookingLogoAppearance = {
+    size: publicLogoSize ?? DEFAULT_BOOKING_LOGO_APPEARANCE.size,
+    background: publicLogoBackground ?? DEFAULT_BOOKING_LOGO_APPEARANCE.background,
+    contrast: publicLogoContrast ?? DEFAULT_BOOKING_LOGO_APPEARANCE.contrast,
+  };
 
   return <fieldset disabled={busy} className="mt-5 grid gap-5 rounded-2xl border border-brand-line p-4 disabled:opacity-60 md:grid-cols-2">
     <legend className="px-2 text-sm font-bold text-brand-ink">Identidad del portal</legend>
@@ -117,10 +123,7 @@ function PublicBranding({ config, update, uploadLogo, busy }: { config: Config; 
         />
       </Field>
       <p className="text-xs text-neutral-500">PNG, JPG o WebP de hasta 2 MB.</p>
-      {logo ? <div className="flex flex-wrap items-center gap-3">
-        <img src={logo} alt="Vista previa del logo" className="max-h-20 max-w-48 rounded-lg bg-brand-ink object-contain p-2" />
-        <button type="button" className="text-sm font-semibold text-red-700 underline" onClick={() => update("publicLogoPath", null)}>Quitar logo</button>
-      </div> : null}
+      {logo ? <button type="button" className="text-sm font-semibold text-red-700 underline" onClick={() => update("publicLogoPath", null)}>Quitar logo</button> : null}
     </div>
     <div className="space-y-3">
       <Field label="Nombre público">
@@ -131,6 +134,36 @@ function PublicBranding({ config, update, uploadLogo, busy }: { config: Config; 
         Mostrar nombre en el portal
       </label>
     </div>
+    {logo ? <div className="grid gap-4 border-t border-brand-line pt-4 md:col-span-2 md:grid-cols-2">
+      <div className="grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Field label="Tamaño del logo">
+          <select className="foodie-input" value={appearance.size} onChange={event => update("publicLogoSize", event.target.value)}>
+            <option value="small">Chico</option>
+            <option value="medium">Mediano</option>
+            <option value="large">Grande</option>
+          </select>
+        </Field>
+        <Field label="Fondo del logo">
+          <select className="foodie-input" value={appearance.background} onChange={event => update("publicLogoBackground", event.target.value)}>
+            <option value="transparent">Transparente</option>
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+          </select>
+        </Field>
+        <Field label="Contraste del logo">
+          <select className="foodie-input" value={appearance.contrast} onChange={event => update("publicLogoContrast", event.target.value)}>
+            <option value="original">Colores originales</option>
+            <option value="inverted">Invertir colores</option>
+          </select>
+        </Field>
+      </div>
+      <div className="min-w-0 space-y-2">
+        <p className="text-sm font-semibold text-brand-ink">Vista previa</p>
+        <div className="rounded-xl bg-[#1F1E20] p-3">
+          <PublicBookingLogo src={logo} alt="Vista previa del logo" appearance={appearance} />
+        </div>
+      </div>
+    </div> : null}
   </fieldset>;
 }
 function Rules({ settings, update }: { settings: Settings; update: (key: keyof Settings, value: string | boolean | number | null) => void }) { return <section className="rounded-[26px] border border-brand-line bg-white p-5"><h2 className="font-extrabold">Reglas generales</h2><div className="mt-5 grid gap-4 md:grid-cols-2"><Field label="Anticipación mínima (minutos)"><input type="number" value={settings.minAdvanceMinutes} onChange={e => update("minAdvanceMinutes", Number(e.target.value))} className="foodie-input" /></Field><Field label="Anticipación máxima (días)"><input type="number" value={settings.maxAdvanceDays} onChange={e => update("maxAdvanceDays", Number(e.target.value))} className="foodie-input" /></Field></div></section>; }

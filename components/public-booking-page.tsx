@@ -5,16 +5,17 @@ import { FaInstagram, FaMapMarkerAlt, FaPhoneAlt, FaUtensils, FaWhatsapp } from 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
-import { bookingLogoUrl } from "../lib/public-booking-branding";
+import { bookingLogoUrl, type BookingLogoAppearance } from "../lib/public-booking-branding";
 import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 import { NocturnoBookingConfirmation, type BookingConfirmation } from "./nocturno-booking-confirmation";
+import { PublicBookingLogo } from "./public-booking-logo";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const QUICK_DATE_COUNT = 5;
 const NOCTURNO_MAX_PARTY_SIZE = 10;
 
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
-type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; portalBranding?: { logoPath: string | null; displayName: string | null }; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
+type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; portalBranding?: { logoPath: string | null; displayName: string | null; logoAppearance?: BookingLogoAppearance }; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
 type Slot = { time: string; departureTime?: string };
 type CalendarDateStatus = "unavailable" | "available" | "whatsapp-only";
 
@@ -424,7 +425,9 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
               <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(step, 4) * 25}%`, backgroundColor: accent }} />
             </div>
           </div>
-          {portalLogo ? <img src={portalLogo} alt={portalName ? "" : `Logo de ${profile.name}`} className="mt-4 max-h-24 max-w-full object-contain object-left sm:max-h-28" /> : null}
+          {portalLogo ? <div className="mt-4">
+            <PublicBookingLogo src={portalLogo} alt={portalName ? "" : `Logo de ${profile.name}`} appearance={portalBranding?.logoAppearance} />
+          </div> : null}
           <h1 className={portalName ? theme.title : "sr-only"}>{portalName || "Reserva online"}</h1>
         </> : <>
           <div className="flex items-start justify-between">
