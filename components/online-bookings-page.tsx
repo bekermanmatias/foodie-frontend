@@ -1,6 +1,7 @@
 "use client";
 import { Copy, ExternalLink, Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { NOCTURNO_ACCENT, type PublicThemeKey } from "../lib/public-booking-theme";
 import { WorkspaceShell } from "./workspace-shell";
 import { useWorkspace } from "./workspace-provider";
 import { SpecialServicesEditor, type SpecialService } from "./special-services-editor";
@@ -8,16 +9,16 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const PUBLIC_BOOKING_ORIGIN = process.env.NEXT_PUBLIC_PUBLIC_BOOKING_ORIGIN?.replace(/\/$/, "");
 const days = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const services = [{ key: "lunch", label: "Almuerzo", startTime: "12:00", endTime: "15:00" }, { key: "dinner", label: "Cena", startTime: "20:00", endTime: "23:00" }] as const;
-type publicThemeKey = "classic" | "campo" | "bistro";
-const publicThemes: Array<{ key: publicThemeKey; label: string; description: string; accent: string; swatch: [string, string, string] }> = [
+const publicThemes: Array<{ key: PublicThemeKey; label: string; description: string; accent: string; swatch: [string, string, string] }> = [
   { key: "classic", label: "Actual", description: "Tarjeta moderna con tu color de marca.", accent: "#FF5A00", swatch: ["#FFFFFF", "#F7F7F5", "#FF5A00"] },
   { key: "campo", label: "Campo", description: "Papel crema, tipografía serif y cinta borgoña.", accent: "#7B2D26", swatch: ["#F3EEE6", "#FBF8F2", "#7B2D26"] },
-  { key: "bistro", label: "Bistró", description: "Editorial oscuro con detalles dorados.", accent: "#C9A227", swatch: ["#141210", "#1E1B18", "#C9A227"] }
+  { key: "bistro", label: "Bistró", description: "Editorial oscuro con detalles dorados.", accent: "#C9A227", swatch: ["#141210", "#1E1B18", "#C9A227"] },
+  { key: "nocturno", label: "Nocturno", description: "Tarjeta carbón, controles claros y fechas rápidas.", accent: NOCTURNO_ACCENT, swatch: ["#201E1F", "#FAFAFA", NOCTURNO_ACCENT] }
 ];
 const accentPresets = ["#FF5A00", "#7B2D26", "#C9A227", "#1F6F5C", "#1D4ED8", "#111827"];
 type Window = { branchId: string; weekday: number; service: "lunch" | "dinner"; isEnabled: boolean; startTime: string; endTime: string; intervalMin: number };
 type ExceptionWindow = Omit<Window, "branchId" | "weekday" | "isEnabled">; type Exception = { branchId: string; serviceDate: string; type: string; windows: ExceptionWindow[] };
-type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: publicThemeKey; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
+type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
 type Config = { restaurant: { slug: string; branches: { id: string; name: string; onlineBookingDurationMinutes: number }[] }; settings: Settings; bookingWindows: Window[]; exceptions: Exception[] };
 type Draft = { branchId: string; serviceDate: string; rows: SpecialService[]; savedRows: SpecialService[]; allRows: SpecialService[]; loading: boolean };
 function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-2 text-sm font-semibold text-brand-ink"><span>{label}</span>{children}</label>; }
@@ -46,7 +47,7 @@ function Public({ config, url, update }: { config: Config; url: string; update: 
   const accent = config.settings.accentColor || "#FF5A00";
   const chooseTheme = (next: (typeof publicThemes)[number]) => {
     update("publicTheme", next.key);
-    if (accent.toUpperCase() === "#FF5A00" && next.accent !== "#FF5A00") update("accentColor", next.accent);
+    if (next.key !== "nocturno" && accent.toUpperCase() === "#FF5A00" && next.accent !== "#FF5A00") update("accentColor", next.accent);
   };
   return <section className="rounded-[26px] border border-brand-line bg-white p-5">
     <div className="flex justify-between"><div><h2 className="font-extrabold">Habilitar reservas online</h2><p className="text-sm text-neutral-500">Los horarios se administran en Reservas.</p></div></div>

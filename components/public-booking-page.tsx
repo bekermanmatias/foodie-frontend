@@ -1,20 +1,22 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Minus, Plus } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Minus, Plus } from "lucide-react";
 import { FaInstagram, FaMapMarkerAlt, FaPhoneAlt, FaUtensils, FaWhatsapp } from "react-icons/fa";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
+import { NOCTURNO_ACCENT, type PublicThemeKey } from "../lib/public-booking-theme";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 
-type publicThemeKey = "classic" | "campo" | "bistro";
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
-type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: publicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
+type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
 type Slot = { time: string; departureTime?: string };
+type BookingDate = { date: string; whatsappOnly: boolean };
 type Confirmation = { status?: string; deposit?: { requiredAmount: string; dueAt?: string; instructions?: { bankAlias?: string; bankCbu?: string; bankHolder?: string } }; code: string; branch: string; date: string; time: string; partySize: number };
 
 type BookingTheme = {
-  key: publicThemeKey;
+  key: PublicThemeKey;
   label: string;
   defaultAccent: string;
   page: string;
@@ -67,7 +69,7 @@ type BookingTheme = {
   error: string;
 };
 
-const THEMES: Record<publicThemeKey, BookingTheme> = {
+const THEMES: Record<PublicThemeKey, BookingTheme> = {
   classic: {
     key: "classic", label: "Actual", defaultAccent: "#FF5A00",
     page: "flex min-h-screen items-center justify-center bg-brand-ink p-3 sm:p-10",
@@ -193,6 +195,48 @@ const THEMES: Record<publicThemeKey, BookingTheme> = {
     ghost: "rounded-[2px] border border-[#3A332A] px-5 py-3 font-semibold text-[#C9A227]",
     primary: "flex flex-1 items-center justify-center gap-2 rounded-[2px] px-6 py-3.5 text-sm font-semibold uppercase tracking-[.18em] disabled:opacity-60",
     error: "mt-5 rounded-[2px] border border-red-500/30 bg-red-500/10 p-4 text-sm font-semibold text-red-300"
+  },
+  nocturno: {
+    key: "nocturno", label: "Nocturno", defaultAccent: NOCTURNO_ACCENT,
+    page: "flex min-h-svh items-center justify-center bg-[#131213] p-3 sm:p-10",
+    overlay: "linear-gradient(rgba(12,11,12,.68),rgba(12,11,12,.73))",
+    card: "w-full max-w-[540px] rounded-[28px] bg-[#201E1F] text-[#FAFAFA] shadow-[0_24px_80px_rgba(0,0,0,.42)] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#9ED7FF]",
+    watermark: false, logo: "mx-auto h-16 max-w-[70%] pt-5 object-contain", ornament: false,
+    header: "mb-6",
+    eyebrow: "text-xs font-extrabold uppercase tracking-wide text-[#FAFAFA]",
+    title: "mt-4 break-words text-2xl font-semibold leading-tight sm:text-3xl",
+    badge: "",
+    progressTrack: "h-1 w-full max-w-56 rounded-full bg-[#555052]",
+    headingTitle: "inline-block rounded-full bg-[var(--booking-accent)] px-3 py-1.5 text-xs font-extrabold uppercase leading-snug text-[color:var(--booking-accent-text)] sm:text-sm",
+    headingText: "mt-2 text-sm text-[#D0C9CC]",
+    option: "min-h-11 rounded-xl border px-4 py-2.5 text-left text-sm font-semibold",
+    optionActive: "border-[#FAFAFA]", optionIdle: "border-[#625D60] bg-[#302D2F] hover:bg-[#454044]", optionActiveText: "",
+    accentOutline: false, softAlpha: 0, autoContrast: true,
+    input: "min-h-11 w-full rounded-2xl bg-[#FAFAFA] px-4 py-2.5 text-base text-[#201E1F]",
+    fieldLabel: "block space-y-1.5 text-sm font-semibold text-[#FAFAFA]",
+    whatsapp: "group flex items-center gap-3 rounded-3xl border border-[color:var(--booking-accent)] px-3 py-2.5 transition hover:bg-[#363234]",
+    whatsappLink: "mt-4 flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#64D990] px-4 py-2.5 text-sm font-bold text-[#A1EAB9] hover:bg-[#2D4034]",
+    whatsappHint: "mt-1 block text-xs text-[#D0C9CC]",
+    panel: "rounded-2xl bg-[#2A2729] p-2 sm:p-4",
+    counterLabel: "",
+    control: "inline-flex h-11 w-12 items-center justify-center rounded-full text-[#201E1F] enabled:hover:bg-[#E5E0E2] disabled:opacity-35",
+    slot: "min-h-11 rounded-lg border px-2 py-3 text-sm font-semibold transition",
+    slotActive: "border-[#FAFAFA]", slotIdle: "border-transparent bg-[#383436] hover:bg-[#51494D]", slotActiveText: "",
+    notice: "rounded-2xl border border-[#61595D] bg-[#2D292C] p-4",
+    noticeTitle: "font-bold text-[#FAFAFA]", noticeText: "mt-2 text-sm text-[#D0C9CC]",
+    summary: "mt-6 rounded-2xl bg-[#2D292C] p-5 text-left",
+    muted: "text-[#D0C9CC]",
+    confirmTitle: "mt-4 text-2xl font-bold text-[#FAFAFA]",
+    chip: "min-h-9 rounded-full border border-[#70686C] px-3 py-2 hover:bg-[#383436]",
+    calendarNav: "inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#454044]",
+    calendarMonth: "text-center text-sm font-bold capitalize",
+    calendarWeekdays: "mt-3 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#D0C9CC]",
+    calendarDay: "h-11 rounded-lg text-sm font-semibold",
+    calendarDayEnabled: "text-[#FAFAFA] hover:bg-[#454044]",
+    calendarDayDisabled: "cursor-not-allowed text-[#91888D]",
+    ghost: "inline-flex min-h-11 items-center justify-center rounded-full border border-[#70686C] px-3.5 hover:bg-[#383436]",
+    primary: "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-white/25 px-3 py-2.5 text-sm font-extrabold enabled:hover:brightness-110 disabled:opacity-55",
+    error: "mt-5 rounded-2xl border border-[#DA8A86] bg-[#3B2528] p-4 text-sm font-semibold text-[#FFD8D5]"
   }
 };
 
@@ -206,12 +250,13 @@ function softColor(hex: string, alpha: number) {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
-function contrastText(hex: string) {
+function contrastText(hex: string, useBlack = false) {
   const value = hex.replace("#", "");
   if (value.length !== 6) return "#FFFFFF";
   const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255).map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
   if (channels.some((channel) => Number.isNaN(channel))) return "#FFFFFF";
   const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  if (useBlack) return luminance > 0.179 ? "#000000" : "#FFFFFF";
   return luminance > 0.2 ? "#141210" : "#FFFFFF";
 }
 
@@ -220,8 +265,14 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const [step, setStep] = useState(1); const [branch, setBranch] = useState(""); const [partySize, setPartySize] = useState(2);
   const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [slots, setSlots] = useState<Slot[]>([]);
   const [whatsappOnlyDates, setWhatsappOnlyDates] = useState<Set<string>>(new Set());
+  const [nocturnoWhatsappOnly, setNocturnoWhatsappOnly] = useState(false);
   const [fullName, setFullName] = useState(""); const [phone, setPhone] = useState(""); const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true); const [slotsLoading, setSlotsLoading] = useState(false); const [validating, setValidating] = useState(false); const [error, setError] = useState(""); const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const bookingContent = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(step);
+  const theme = THEMES[profile?.publicTheme || "classic"] || THEMES.classic;
+  const nocturno = theme.key === "nocturno";
+  const GuestCounter = nocturno ? NocturnoCounter : Counter;
 
   useEffect(() => {
     fetch(`${API_URL}/public/reservations/${restaurantSlug}`)
@@ -232,18 +283,41 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
 
   useEffect(() => {
     if (!profile || step !== 3 || !date) return;
+    const controller = nocturno ? new AbortController() : undefined;
     setSlotsLoading(true);
     const query = new URLSearchParams({ branch, date, partySize: String(partySize) });
-    fetch(`${API_URL}/public/reservations/${restaurantSlug}/availability?${query}`)
+    fetch(`${API_URL}/public/reservations/${restaurantSlug}/availability?${query}`, controller && { signal: controller.signal })
       .then(async (response) => { if (!response.ok) throw new Error("No pudimos consultar los horarios."); return response.json() as Promise<{ slots: Slot[] }>; })
-      .then((data) => { setSlots(data.slots); if (!data.slots.some((slot) => slot.time === time)) setTime(""); })
-      .catch((reason) => setError(reason.message)).finally(() => setSlotsLoading(false));
-  }, [profile, step, branch, date, partySize, restaurantSlug]);
+      .then((data) => {
+        if (controller?.signal.aborted) return;
+        setSlots(data.slots);
+        if (nocturno) setTime((previous) => data.slots.some((slot) => slot.time === previous) ? previous : "");
+        else if (!data.slots.some((slot) => slot.time === time)) setTime("");
+      })
+      .catch((reason) => {
+        if (controller?.signal.aborted) return;
+        if (nocturno) {
+          setSlots([]);
+          setTime("");
+        }
+        setError(reason.message);
+      })
+      .finally(() => {
+        if (!controller?.signal.aborted) setSlotsLoading(false);
+      });
+    return () => controller?.abort();
+  }, [profile, step, branch, date, partySize, restaurantSlug, nocturno]);
 
-  const theme = THEMES[(profile?.publicTheme as publicThemeKey) || "classic"] || THEMES.classic;
+  useEffect(() => {
+    if (nocturno && previousStep.current !== step) {
+      bookingContent.current?.querySelector<HTMLElement>("section h2")?.focus();
+    }
+    previousStep.current = step;
+  }, [nocturno, step]);
+
   const accent = profile?.accentColor || theme.defaultAccent;
   const whatsappUrl = profile?.whatsappPhone ? `https://wa.me/${profile.whatsappPhone.replace(/\D/g, "")}` : null;
-  const whatsappOnly = whatsappOnlyDates.has(date);
+  const whatsappOnly = nocturno ? nocturnoWhatsappOnly : whatsappOnlyDates.has(date);
   const whatsappOnlyUrl = whatsappOnly && profile?.bookingWhatsappPhone
     ? `https://wa.me/${profile.bookingWhatsappPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola, quiero consultar por una reserva para el ${date.split("-").reverse().join("/")} en ${profile.branches.find((item) => item.slug === branch)?.name || branch}. Somos ${partySize} personas.`)}`
     : null;
@@ -254,14 +328,31 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     : null;
   const branchName = profile?.branches.find((item) => item.slug === branch)?.name || "";
   const firstSpecialSlot = slots.find((slot) => slot.departureTime);
-  const goBack = () => { setError(""); setStep((current) => current - 1); };
+  const goBack = () => { setError(""); if (nocturno) setSlotsLoading(false); setStep((current) => current - 1); };
   const chooseDate = (nextDate: string) => { setDate(nextDate); setTime(""); };
+  const chooseNocturnoDate = (selection: BookingDate | null) => {
+    chooseDate(selection?.date || "");
+    setNocturnoWhatsappOnly(selection?.whatsappOnly ?? false);
+    setSlots([]);
+    setError("");
+  };
+  const resetDate = () => {
+    if (nocturno) chooseNocturnoDate(null);
+    else chooseDate("");
+  };
   const selectedStyle = (active: boolean) => active && theme.accentOutline ? { borderColor: accent, backgroundColor: softColor(accent, theme.softAlpha) } : undefined;
-  const primaryStyle = { backgroundColor: accent, ...(theme.autoContrast ? { color: contrastText(accent) } : {}) };
+  const accentText = theme.autoContrast ? contrastText(accent, nocturno) : "#FFFFFF";
+  const primaryStyle = { backgroundColor: accent, ...(theme.autoContrast ? { color: accentText } : {}) };
+  const themeVariables = nocturno ? { "--booking-accent": accent, "--booking-accent-text": accentText } as CSSProperties : undefined;
   const onlineLimit = profile?.maxPartySize ?? 15;
   const whatsappCardTitle = `¿Mesa para más de ${onlineLimit} personas?`;
   const whatsappCardHint = "Escribinos y organizamos tu reserva por WhatsApp";
-  const whatsappCard = whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsapp}><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white"><FaWhatsapp className="h-5 w-5" /></span><span className="text-left leading-tight"><span className="block text-sm font-extrabold">{whatsappCardTitle}</span><span className={theme.whatsappHint}>{whatsappCardHint}</span></span><ChevronRight className="ml-auto h-5 w-5 transition-transform group-hover:translate-x-1" /></a> : null;
+  const whatsappCard = whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsapp}><span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]", nocturno ? "text-[#143320]" : "text-white")}><FaWhatsapp className="h-5 w-5" /></span><span className="text-left leading-tight"><span className="block text-sm font-extrabold">{whatsappCardTitle}</span><span className={theme.whatsappHint}>{whatsappCardHint}</span></span><ChevronRight className={cn("ml-auto h-5 w-5 transition-transform group-hover:translate-x-1", nocturno && "shrink-0")} /></a> : null;
+  const continueLabel = nocturno ? [
+    `Continuar con ${partySize} ${partySize === 1 ? "comensal" : "comensales"}`,
+    "Continuar con la fecha",
+    "Continuar con el horario",
+  ][step - 1] : "Continuar";
 
   const continueBooking = async () => {
     setError("");
@@ -297,29 +388,56 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   if (!profile) return null;
 
   return <PublicFrame theme={theme} accent={accent} cover={profile.coverImageUrl} logo={profile.logoUrl} name={profile.name}>
-    <div className="mx-auto w-full max-w-xl px-5 py-7 sm:px-9 sm:py-10">
+    <div ref={bookingContent} className="mx-auto w-full max-w-xl px-5 py-7 sm:px-9 sm:py-10" style={themeVariables}>
       <header className={theme.header}>
-        <div className="flex items-start justify-between">
-          <div>
-            <p className={cn(theme.eyebrow, theme.ornament && "booking-ornament")} style={{ color: accent }}>Reserva online</p>
-            <h1 className={theme.title}>{profile.name}</h1>
+        {nocturno ? <>
+          <div className="flex items-center justify-between gap-4">
+            <p className={cn(theme.eyebrow, "shrink-0")}>Reserva online</p>
+            <div className={theme.progressTrack} role="progressbar" aria-label="Progreso de la reserva" aria-valuenow={Math.min(step, 4)} aria-valuemax={4}>
+              <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(step, 4) * 25}%`, backgroundColor: accent }} />
+            </div>
           </div>
-          <span className={theme.badge} style={{ color: accent }}>Paso {step}/5</span>
-        </div>
-        {step < 5 ? <div className={theme.progressTrack}><div className="h-full rounded-full transition-all" style={{ width: `${step * 25}%`, backgroundColor: accent }} /></div> : null}
+          <h1 className={theme.title}>{profile.name}</h1>
+        </> : <>
+          <div className="flex items-start justify-between">
+            <div>
+              <p className={cn(theme.eyebrow, theme.ornament && "booking-ornament")} style={{ color: accent }}>Reserva online</p>
+              <h1 className={theme.title}>{profile.name}</h1>
+            </div>
+            <span className={theme.badge} style={{ color: accent }}>Paso {step}/5</span>
+          </div>
+          {step < 5 ? <div className={theme.progressTrack}><div className="h-full rounded-full transition-all" style={{ width: `${step * 25}%`, backgroundColor: accent }} /></div> : null}
+        </>}
       </header>
 
       {step === 1 ? <section className="space-y-5">
-        <Heading theme={theme} title={"\u00bfD\u00f3nde quer\u00e9s reservar?"} text={"Eleg\u00ed la sede y la cantidad de personas."} />
-        <div className="grid gap-3">{profile.branches.map((item) => {
+        <Heading theme={theme} title={nocturno ? "¿Cuántos comensales?" : "¿Dónde querés reservar?"} text={nocturno && profile.branches.length <= 1 ? "Elegí la cantidad de personas." : "Elegí la sede y la cantidad de personas."} />
+        {!nocturno || profile.branches.length > 1 ? <div className="grid gap-3">{profile.branches.map((item) => {
           const active = branch === item.slug;
-          return <button type="button" key={item.slug} onClick={() => { setBranch(item.slug); setDate(""); setTime(""); }} style={selectedStyle(active)} className={cn(theme.option, active ? cn(theme.optionActive, theme.optionActiveText) : theme.optionIdle)}>{item.name}</button>;
-        })}</div>
-        <Counter theme={theme} value={partySize} min={profile.minPartySize} max={profile.maxPartySize} onChange={(value) => { setPartySize(value); setDate(""); setTime(""); }} />
+          return <button type="button" key={item.slug} aria-pressed={nocturno ? active : undefined} onClick={() => { setBranch(item.slug); resetDate(); }} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.option, active ? cn(theme.optionActive, theme.optionActiveText) : theme.optionIdle)}>{item.name}</button>;
+        })}</div> : null}
+        <GuestCounter theme={theme} value={partySize} min={profile.minPartySize} max={profile.maxPartySize} onChange={(value) => { setPartySize(value); resetDate(); }} />
         {whatsappCard}
       </section> : null}
 
-      {step === 2 ? <section className="space-y-5"><Heading theme={theme} title={"\u00bfQu\u00e9 d\u00eda te gustar\u00eda venir?"} text={`Sede: ${branchName}`} /><FoodieCalendar theme={theme} restaurantSlug={restaurantSlug} branch={branch} partySize={partySize} value={date} onChange={chooseDate} onWhatsappOnlyDatesChange={setWhatsappOnlyDates} accent={accent} />{whatsappOnly ? <div className={theme.notice}><h2 className={theme.noticeTitle}>Día especial · Solo WhatsApp</h2><p className={theme.noticeText}>Para esta fecha, las reservas se coordinan por WhatsApp.</p>{whatsappOnlyUrl ? <a href={whatsappOnlyUrl} target="_blank" rel="noreferrer" className={theme.whatsappLink}><FaWhatsapp className="h-5 w-5" />Consultar por WhatsApp</a> : <p className={theme.noticeText}>El WhatsApp de reservas no está disponible. Contactá al restaurante para consultar.</p>}</div> : null}</section> : null}
+      {step === 2 ? <section className="space-y-5">
+        <Heading theme={theme} title="¿Qué día te gustaría venir?" text={`Sede: ${branchName}`} />
+        {nocturno ? <NocturnoCalendar
+          key={`${restaurantSlug}:${branch}:${partySize}`}
+          theme={theme}
+          restaurantSlug={restaurantSlug}
+          branch={branch}
+          partySize={partySize}
+          value={date}
+          onChange={chooseNocturnoDate}
+          selectionStyle={{ backgroundColor: accent, color: accentText }}
+        /> : <FoodieCalendar theme={theme} restaurantSlug={restaurantSlug} branch={branch} partySize={partySize} value={date} onChange={chooseDate} onWhatsappOnlyDatesChange={setWhatsappOnlyDates} accent={accent} />}
+        {whatsappOnly ? <div className={theme.notice}>
+          <h2 className={theme.noticeTitle}>Día especial · Solo WhatsApp</h2>
+          <p className={theme.noticeText}>Para esta fecha, las reservas se coordinan por WhatsApp.</p>
+          {whatsappOnlyUrl ? <a href={whatsappOnlyUrl} target="_blank" rel="noreferrer" className={theme.whatsappLink}><FaWhatsapp className="h-5 w-5" />Consultar por WhatsApp</a> : <p className={theme.noticeText}>El WhatsApp de reservas no está disponible. Contactá al restaurante para consultar.</p>}
+        </div> : null}
+      </section> : null}
 
       {step >= 2 && step <= 4 && specialLunchNotice ? <aside className={cn(theme.notice, "my-6")} aria-label="Día de la Madre">
         <p className={cn("text-xs font-bold uppercase tracking-wider", theme.muted)}>Domingo 18 de octubre de 2026 · Día de la Madre</p>
@@ -333,17 +451,44 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
         </details>
       </aside> : null}
 
-      {step === 3 ? <section className="space-y-6"><Heading theme={theme} title={specialLunchNotice ? "Elegí un horario para cenar" : "Elegí un horario"} text={`${date} \u00b7 ${partySize} personas`} />{slotsLoading ? <Loading accent={accent} /> : slots.length ? <><div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{slots.map((slot) => { const active = time === slot.time; return <button type="button" key={slot.time} onClick={() => setTime(slot.time)} style={selectedStyle(active)} className={cn(theme.slot, active ? cn(theme.slotActive, theme.slotActiveText) : theme.slotIdle)}>{slot.time}</button>; })}</div>{firstSpecialSlot ? <p className={cn("text-xs leading-relaxed", theme.muted)}>Para el turno de las {firstSpecialSlot.time}, la mesa debe desocuparse a las {firstSpecialSlot.departureTime}.</p> : null}</> : <div className="space-y-4"><Notice theme={theme} title="Sin horarios" text={specialLunchNotice ? "No encontramos horarios disponibles para la cena. Para el almuerzo especial, contactanos por WhatsApp desde el aviso." : "No encontramos horarios para esta fecha. Probá con otro día."} />{whatsappCard}</div>}</section> : null}
+      {step === 3 ? <section className="space-y-6"><Heading theme={theme} title={specialLunchNotice ? "Elegí un horario para cenar" : "Elegí un horario"} text={`${date} \u00b7 ${partySize} personas`} />{slotsLoading ? <Loading accent={accent} /> : slots.length ? <><div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{slots.map((slot) => { const active = time === slot.time; return <button type="button" key={slot.time} aria-pressed={nocturno ? active : undefined} onClick={() => setTime(slot.time)} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.slot, active ? cn(theme.slotActive, theme.slotActiveText) : theme.slotIdle)}>{slot.time}</button>; })}</div>{firstSpecialSlot ? <p className={cn("text-xs leading-relaxed", theme.muted)}>Para el turno de las {firstSpecialSlot.time}, la mesa debe desocuparse a las {firstSpecialSlot.departureTime}.</p> : null}</> : <div className="space-y-4"><Notice theme={theme} title="Sin horarios" text={specialLunchNotice ? "No encontramos horarios disponibles para la cena. Para el almuerzo especial, contactanos por WhatsApp desde el aviso." : "No encontramos horarios para esta fecha. Probá con otro día."} />{whatsappCard}</div>}</section> : null}
 
       {step === 4 ? <section className="space-y-5"><Heading theme={theme} title="Tus datos" text={`${branchName} \u00b7 ${date} \u00b7 ${time} \u00b7 ${partySize} personas`} /><Field theme={theme} label="Nombre y apellido"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className={theme.input} autoComplete="name" /></Field><Field theme={theme} label="Teléfono"><input value={phone} onChange={(event) => setPhone(event.target.value)} className={theme.input} inputMode="tel" autoComplete="tel" /></Field>{profile.commentsEnabled ? <Field theme={theme} label="Comentarios (opcional)"><textarea value={notes} onChange={(event) => setNotes(event.target.value)} className={cn(theme.input, "min-h-24")} /></Field> : null}</section> : null}
 
-      {step === 5 ? <section className="py-6 text-center"><CheckCircle2 className="mx-auto h-16 w-16" style={{ color: accent }} /><h2 className={theme.confirmTitle}>{confirmation?.status === "pending" ? "Reserva pendiente de seña" : "Reserva confirmada"}</h2><p className={`mt-3 ${theme.muted}`}>{confirmation?.status === "pending" ? "Conservamos tu lugar. El equipo revisará la seña y confirmará la reserva manualmente." : "Tu reserva fue registrada correctamente."}</p><div className={theme.summary}><b>{confirmation?.branch}</b><p className="mt-2">{confirmation?.date} · {confirmation?.time}</p><p>{confirmation?.partySize} personas</p><p className="mt-4 text-sm font-bold" style={{ color: accent }}>Código: {confirmation?.code}</p></div>{confirmation?.deposit && <div className="mx-auto mt-4 max-w-md rounded-2xl border p-4 text-left"><p>Seña requerida: $ {Number(confirmation.deposit.requiredAmount).toLocaleString("es-AR")}</p><p>Alias: {confirmation.deposit.instructions?.bankAlias || "Consultá al equipo"}</p><p>CBU: {confirmation.deposit.instructions?.bankCbu || "—"}</p><p>Titular: {confirmation.deposit.instructions?.bankHolder}</p>{confirmation.deposit.dueAt && <p>Plazo: {new Date(confirmation.deposit.dueAt).toLocaleString("es-AR")}</p>}<p>Enviá el comprobante por WhatsApp indicando el código de reserva. Recibirlo no acredita automáticamente el pago.</p></div>}{whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsappLink}><FaWhatsapp className="h-5 w-5" />¿Necesitás ayuda o son más personas? Escribinos</a> : null}</section> : null}
+      {step === 5 ? <section className="py-6 text-center">
+        <CheckCircle2 className="mx-auto h-16 w-16" style={{ color: accent }} />
+        <h2 tabIndex={nocturno ? -1 : undefined} className={theme.confirmTitle}>
+          {confirmation?.status === "pending" ? "Reserva pendiente de seña" : "Reserva confirmada"}
+        </h2>
+        <p className={cn("mt-3", theme.muted)}>{confirmation?.status === "pending" ? "Conservamos tu lugar. El equipo revisará la seña y confirmará la reserva manualmente." : "Tu reserva fue registrada correctamente."}</p>
+        <div className={theme.summary}>
+          <b>{confirmation?.branch}</b>
+          <p className="mt-2">{confirmation?.date} · {confirmation?.time}</p>
+          <p>{confirmation?.partySize} personas</p>
+          <p className="mt-4 text-sm font-bold" style={nocturno ? undefined : { color: accent }}>Código: {confirmation?.code}</p>
+        </div>
+        {confirmation?.deposit && <div className="mx-auto mt-4 max-w-md rounded-2xl border p-4 text-left">
+          <p>Seña requerida: $ {Number(confirmation.deposit.requiredAmount).toLocaleString("es-AR")}</p>
+          <p>Alias: {confirmation.deposit.instructions?.bankAlias || "Consultá al equipo"}</p>
+          <p>CBU: {confirmation.deposit.instructions?.bankCbu || "—"}</p>
+          <p>Titular: {confirmation.deposit.instructions?.bankHolder}</p>
+          {confirmation.deposit.dueAt && <p>Plazo: {new Date(confirmation.deposit.dueAt).toLocaleString("es-AR")}</p>}
+          <p>Enviá el comprobante por WhatsApp indicando el código de reserva. Recibirlo no acredita automáticamente el pago.</p>
+        </div>}
+        {whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsappLink}><FaWhatsapp className="h-5 w-5" />¿Necesitás ayuda o son más personas? Escribinos</a> : null}
+      </section> : null}
 
-      {error ? <p className={theme.error}>{error}</p> : null}
+      {error ? <p role={nocturno ? "alert" : undefined} className={theme.error}>{error}</p> : null}
 
       {step === 1 && profile.publicInfo && Object.values(profile.publicInfo).some(Boolean) ? <div className={`mt-5 flex flex-wrap gap-2 text-xs font-bold ${theme.muted}`}>{profile.publicInfo.menuUrl ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={profile.publicInfo.menuUrl} target="_blank" rel="noreferrer"><FaUtensils className="h-3.5 w-3.5" />Ver carta</a> : null}{profile.publicInfo.mapsUrl ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={profile.publicInfo.mapsUrl} target="_blank" rel="noreferrer"><FaMapMarkerAlt className="h-3.5 w-3.5" />Cómo llegar</a> : null}{profile.publicInfo.instagramUrl ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={profile.publicInfo.instagramUrl} target="_blank" rel="noreferrer"><FaInstagram className="h-3.5 w-3.5" />Instagram</a> : null}{profile.publicInfo.phone ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={`tel:${profile.publicInfo.phone}`}><FaPhoneAlt className="h-3.5 w-3.5" />Llamar</a> : null}</div> : null}
 
-      {step < 5 ? <footer className="mt-8 flex gap-3">{step > 1 ? <button type="button" onClick={goBack} className={theme.ghost} aria-label="Atrás"><ArrowLeft className="h-4 w-4" /></button> : null}{!(step === 2 && whatsappOnly) ? <button type="button" disabled={loading || slotsLoading || validating} onClick={() => void continueBooking()} style={primaryStyle} className={theme.primary}>{validating ? "Verificando..." : step === 4 ? "Confirmar reserva" : "Continuar"}<ChevronRight className="h-4 w-4" /></button> : null}</footer> : null}
+      {step < 5 ? <footer className="mt-8 flex gap-3">
+        {step > 1 ? <button type="button" onClick={goBack} className={theme.ghost} aria-label="Atrás"><ArrowLeft className="h-4 w-4" /></button> : null}
+        {!(step === 2 && whatsappOnly) ? <button type="button" disabled={loading || slotsLoading || validating || (nocturno && ((step === 2 && !date) || (step === 3 && !time)))} onClick={() => void continueBooking()} style={primaryStyle} className={theme.primary}>
+          {validating ? "Verificando..." : step === 4 ? "Confirmar reserva" : continueLabel}<ChevronRight className={cn("h-4 w-4", nocturno && "shrink-0")} />
+        </button> : null}
+      </footer> : null}
+      {nocturno ? <p className="mt-7 text-center text-xs text-[#D0C9CC]">Desarrollado por <span className="font-bold text-[#FAFAFA]">foodie<span className="text-[#FF906D]">ai</span></span></p> : null}
     </div>
   </PublicFrame>;
 }
@@ -356,6 +501,139 @@ function FoodieCalendar({ theme, restaurantSlug, branch, partySize, value, onCha
   return <div className={theme.panel}><div className="flex items-center justify-between"><button type="button" aria-label="Mes anterior" onClick={() => { onChange(""); setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1)); }} className={theme.calendarNav}><ChevronLeft className="h-4 w-4" /></button><b className={theme.calendarMonth}>{month.toLocaleDateString("es-AR", { month: "long", year: "numeric" })}</b><button type="button" aria-label="Mes siguiente" onClick={() => { onChange(""); setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1)); }} className={theme.calendarNav}><ChevronRight className="h-4 w-4" /></button></div><div className={theme.calendarWeekdays}>{"D L M M J V S".split(" ").map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div><div className="mt-3 grid grid-cols-7 gap-1">{Array.from({ length: firstWeekday }, (_, index) => <span key={`empty-${index}`} />)}{Array.from({ length: days }, (_, index) => { const current = `${monthKey}-${String(index + 1).padStart(2, "0")}`; const enabled = available.has(current); const active = value === current; const contact = whatsappOnly.has(current); return <button type="button" key={current} aria-label={contact ? `${index + 1}: solo WhatsApp` : undefined} title={contact ? "Día especial · Solo WhatsApp" : undefined} disabled={!enabled || loading} onClick={() => onChange(current)} style={active ? { backgroundColor: accent, color: theme.autoContrast ? contrastText(accent) : "#FFFFFF" } : undefined} className={cn(theme.calendarDay, active ? "" : enabled ? theme.calendarDayEnabled : theme.calendarDayDisabled, contact && "relative underline decoration-[#25D366] decoration-2 underline-offset-4")}>{index + 1}</button>; })}</div>{loading ? <p className={`mt-3 text-center text-xs ${theme.muted}`}>Actualizando fechas...</p> : null}</div>;
 }
 
+type CalendarMonth = {
+  available: Set<string>;
+  whatsappOnly: Set<string>;
+};
+
+function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onChange, selectionStyle }: {
+  theme: BookingTheme;
+  restaurantSlug: string;
+  branch: string;
+  partySize: number;
+  value: string;
+  onChange: (value: BookingDate) => void;
+  selectionStyle: CSSProperties;
+}) {
+  const [today] = useState(argentinaToday);
+  const nearbyDates = Array.from({ length: 5 }, (_, index) => {
+    const day = new Date(`${today}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + index);
+    return day.toISOString().slice(0, 10);
+  });
+  const [fullCalendar, setFullCalendar] = useState(Boolean(value && !nearbyDates.includes(value)));
+  const [month, setMonth] = useState((value || today).slice(0, 7));
+  const [months, setMonths] = useState<Record<string, CalendarMonth | "error">>({});
+  const firstMonth = fullCalendar ? month : today.slice(0, 7);
+  const lastMonth = fullCalendar ? month : nearbyDates[4].slice(0, 7);
+  const visibleMonths = firstMonth === lastMonth ? [firstMonth] : [firstMonth, lastMonth];
+  const loading = Boolean(branch) && visibleMonths.some((key) => !months[key]);
+  const failed = visibleMonths.some((key) => months[key] === "error");
+
+  useEffect(() => {
+    if (!branch) return;
+    const missing = [...new Set([firstMonth, lastMonth])].filter((key) => !months[key]);
+    if (!missing.length) return;
+    const controller = new AbortController();
+    void Promise.all(missing.map(async (key): Promise<[string, CalendarMonth | "error"]> => {
+      const query = new URLSearchParams({ branch, month: key, partySize: String(partySize) });
+      try {
+        const response = await fetch(`${API_URL}/public/reservations/${restaurantSlug}/calendar?${query}`, { signal: controller.signal });
+        if (!response.ok) return [key, "error"];
+        const { availableDates, contactDates = [], whatsappOnlyDates = [] } = await response.json() as {
+          availableDates: string[];
+          contactDates?: string[];
+          whatsappOnlyDates?: string[];
+        };
+        return [key, {
+          available: new Set([...availableDates, ...contactDates, ...whatsappOnlyDates]),
+          whatsappOnly: new Set(whatsappOnlyDates),
+        }];
+      } catch {
+        return [key, "error"];
+      }
+    })).then((results) => {
+      if (!controller.signal.aborted) setMonths((current) => ({ ...current, ...Object.fromEntries(results) }));
+    });
+    return () => controller.abort();
+  }, [branch, restaurantSlug, partySize, firstMonth, lastMonth, months]);
+
+  const monthDate = new Date(`${month}-01T12:00:00Z`);
+  const year = monthDate.getUTCFullYear();
+  const monthIndex = monthDate.getUTCMonth();
+  const firstWeekday = monthDate.getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const moveMonth = (direction: number) => setMonth(new Date(Date.UTC(year, monthIndex + direction, 1)).toISOString().slice(0, 7));
+  const availability = (date: string) => {
+    const result = months[date.slice(0, 7)];
+    return result === "error" ? undefined : result;
+  };
+  const dayButton = (date: string, quick: boolean) => {
+    const result = availability(date);
+    const enabled = result?.available.has(date) ?? false;
+    const active = date === value;
+    const whatsappOnly = result?.whatsappOnly.has(date) ?? false;
+    const day = new Date(`${date}T12:00:00Z`);
+    const label = day.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+    return <button
+      type="button"
+      key={date}
+      disabled={!enabled}
+      aria-pressed={active}
+      aria-label={`${label}${whatsappOnly ? ", solo WhatsApp" : ""}`}
+      title={whatsappOnly ? "Día especial · Solo WhatsApp" : undefined}
+      onClick={() => onChange({ date, whatsappOnly })}
+      style={active ? selectionStyle : undefined}
+      className={cn(
+        theme.calendarDay,
+        active ? "ring-1 ring-inset ring-white/60" : enabled ? theme.calendarDayEnabled : theme.calendarDayDisabled,
+        quick && "flex h-16 flex-col items-center justify-center leading-none",
+        whatsappOnly && "underline decoration-current decoration-2 underline-offset-4"
+      )}
+    >
+      {quick ? <span className="text-[10px] capitalize">{day.toLocaleDateString("es-AR", { weekday: "short", timeZone: "UTC" })}</span> : null}
+      <span className={quick ? "mt-1 text-lg" : undefined}>{day.getUTCDate()}</span>
+      {quick ? <span className="mt-0.5 text-[10px]">{day.toLocaleDateString("es-AR", { month: "short", timeZone: "UTC" })}</span> : null}
+    </button>;
+  };
+
+  const toggleCalendar = () => {
+    if (!fullCalendar) setMonth((value || today).slice(0, 7));
+    setFullCalendar(!fullCalendar);
+  };
+
+  return <div className={theme.panel}>
+    <button type="button" onClick={toggleCalendar} aria-expanded={fullCalendar} className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold hover:bg-[#454044]">
+      <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {fullCalendar ? "Ver fechas próximas" : "Ver calendario completo"}
+    </button>
+
+    {fullCalendar ? <>
+      <div className="flex items-center justify-between">
+        <button type="button" aria-label="Mes anterior" onClick={() => moveMonth(-1)} className={theme.calendarNav}><ChevronLeft className="h-4 w-4" /></button>
+        <b className={theme.calendarMonth}>{monthDate.toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "UTC" })}</b>
+        <button type="button" aria-label="Mes siguiente" onClick={() => moveMonth(1)} className={theme.calendarNav}><ChevronRight className="h-4 w-4" /></button>
+      </div>
+      <div aria-hidden="true" className={theme.calendarWeekdays}>{"D L M M J V S".split(" ").map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
+      <div className="mt-3 grid grid-cols-7 gap-1">
+        {Array.from({ length: firstWeekday }, (_, index) => <span key={`empty-${index}`} />)}
+        {Array.from({ length: daysInMonth }, (_, index) => dayButton(`${month}-${String(index + 1).padStart(2, "0")}`, false))}
+      </div>
+    </> : <div className="grid grid-cols-5 gap-1 sm:gap-2">{nearbyDates.map((date) => dayButton(date, true))}</div>}
+
+    {value ? <p className={cn("mt-3 text-center text-xs", theme.muted)} aria-live="polite">Fecha seleccionada · {formatArgentinaDate(value)}</p> : null}
+    {loading ? <p role="status" className={cn("mt-3 text-center text-xs", theme.muted)}>Actualizando fechas...</p> : null}
+    {failed ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <p role="status">No pudimos consultar todas las fechas.</p>
+      <button type="button" className="min-h-11 rounded-lg px-2 font-semibold underline" onClick={() => setMonths((current) => Object.fromEntries(Object.entries(current).filter(([key, result]) => result !== "error" || !visibleMonths.includes(key))))}>Reintentar</button>
+    </div> : null}
+    {!loading && !failed && (fullCalendar ? !availability(month)?.available.size : !nearbyDates.some((date) => availability(date)?.available.has(date))) ? <p role="status" className={cn("mt-3 text-center text-sm", theme.muted)}>
+      {fullCalendar ? "No hay fechas disponibles este mes." : "No hay fechas disponibles en los próximos días."}
+    </p> : null}
+  </div>;
+}
+
 function PublicFrame({ children, theme, cover, logo, name }: { children: React.ReactNode; theme: BookingTheme; accent?: string; cover?: string | null; logo?: string | null; name?: string }) {
   const watermarkColor = theme.key === "bistro" ? "text-[#F4EFE6]/5" : "text-[#3A2E24]/5";
   return <main className={theme.page} style={{ backgroundImage: cover ? `${theme.overlay}, url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
@@ -364,11 +642,19 @@ function PublicFrame({ children, theme, cover, logo, name }: { children: React.R
   </main>;
 }
 
-function Heading({ theme, title, text }: { theme: BookingTheme; title: string; text: string }) { return <div><h2 className={theme.headingTitle}>{title}</h2><p className={theme.headingText}>{text}</p></div>; }
+function Heading({ theme, title, text }: { theme: BookingTheme; title: string; text: string }) { return <div><h2 tabIndex={theme.key === "nocturno" ? -1 : undefined} className={theme.headingTitle}>{title}</h2><p className={theme.headingText}>{text}</p></div>; }
 
 function Field({ theme, label, children }: { theme: BookingTheme; label: string; children: React.ReactNode }) { return <label className={theme.fieldLabel}><span>{label}</span>{children}</label>; }
 
 function Counter({ theme, value, min, max, onChange }: { theme: BookingTheme; value: number; min: number; max: number; onChange: (value: number) => void }) { return <div className={cn("flex items-center justify-between", theme.panel)}><span className={theme.counterLabel}>Personas</span><div className="flex items-center gap-5"><button type="button" disabled={value <= min} onClick={() => onChange(value - 1)} className={theme.control} aria-label="Restar persona"><Minus className="h-4 w-4" /></button><b className="w-6 text-center">{value}</b><button type="button" disabled={value >= max} onClick={() => onChange(value + 1)} className={theme.control} aria-label="Sumar persona"><Plus className="h-4 w-4" /></button></div></div>; }
+
+function NocturnoCounter({ theme, value, min, max, onChange }: Parameters<typeof Counter>[0]) {
+  return <div className="flex items-center justify-between rounded-full bg-[#FAFAFA] px-1 text-[#201E1F]">
+    <button type="button" disabled={value <= min} onClick={() => onChange(value - 1)} className={theme.control} aria-label="Restar persona"><Minus className="h-4 w-4" /></button>
+    <b className="w-8 text-center" aria-live="polite" aria-label={`${value} ${value === 1 ? "persona" : "personas"}`}>{value}</b>
+    <button type="button" disabled={value >= max} onClick={() => onChange(value + 1)} className={theme.control} aria-label="Sumar persona"><Plus className="h-4 w-4" /></button>
+  </div>;
+}
 
 function Loading({ accent }: { accent: string }) { return <div className="flex justify-center py-14" style={{ color: accent }}><Loader2 className="h-7 w-7 animate-spin" /></div>; }
 
