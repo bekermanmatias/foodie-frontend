@@ -1,6 +1,7 @@
 "use client";
 import { Copy, ExternalLink, Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { bookingLogoUrl } from "../lib/public-booking-branding";
 import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 import { WorkspaceShell } from "./workspace-shell";
 import { useWorkspace } from "./workspace-provider";
@@ -18,18 +19,45 @@ const publicThemes: Array<{ key: PublicThemeKey; label: string; description: str
 const accentPresets = ["#FF5A00", "#7B2D26", "#C9A227", "#1F6F5C", "#1D4ED8", "#111827"];
 type Window = { branchId: string; weekday: number; service: "lunch" | "dinner"; isEnabled: boolean; startTime: string; endTime: string; intervalMin: number };
 type ExceptionWindow = Omit<Window, "branchId" | "weekday" | "isEnabled">; type Exception = { branchId: string; serviceDate: string; type: string; windows: ExceptionWindow[] };
-type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
-type Config = { restaurant: { slug: string; branches: { id: string; name: string; onlineBookingDurationMinutes: number }[] }; settings: Settings; bookingWindows: Window[]; exceptions: Exception[] };
+type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; publicLogoPath?: string | null; publicDisplayName?: string | null; showPublicName?: boolean; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
+type Config = { restaurant: { slug: string; name: string; branches: { id: string; name: string; onlineBookingDurationMinutes: number }[] }; settings: Settings; bookingWindows: Window[]; exceptions: Exception[] };
+type UpdateSettings = (key: keyof Settings, value: string | boolean | number | null) => void;
 type Draft = { branchId: string; serviceDate: string; rows: SpecialService[]; savedRows: SpecialService[]; allRows: SpecialService[]; loading: boolean };
 function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-2 text-sm font-semibold text-brand-ink"><span>{label}</span>{children}</label>; }
 
 export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "public" }) {
  const { token, currentUser } = useWorkspace(); const [config, setConfig] = useState<Config | null>(null); const [saving, setSaving] = useState(false); const [error, setError] = useState(""); const [saved, setSaved] = useState(false);
+ const [uploadingLogo, setUploadingLogo] = useState(false);
  const [special, setSpecial] = useState<Draft>({ branchId: "", serviceDate: "", rows: [], savedRows: [], allRows: [], loading: false }); const [pending, setPending] = useState<Pick<Draft, "branchId" | "serviceDate"> | null>(null);
  const specialDirty = JSON.stringify(special.rows) !== JSON.stringify(special.savedRows);
  useEffect(() => { if (!token) return; fetch(`${API_URL}/restaurant/online-booking`, { headers: { Authorization: `Bearer ${token}` } }).then(async r => { if (!r.ok) throw new Error("No se pudo cargar la configuración"); return r.json() as Promise<Config>; }).then(data => { const known = new Set((data.bookingWindows || []).map(x => `${x.branchId}:${x.weekday}:${x.service}`)); const defaults = data.restaurant.branches.flatMap(branch => days.flatMap((_, weekday) => services.map(service => ({ branchId: branch.id, weekday, service: service.key, isEnabled: false, startTime: service.startTime, endTime: service.endTime, intervalMin: 15 })).filter(x => !known.has(`${x.branchId}:${x.weekday}:${x.service}`)))); setConfig({ ...data, bookingWindows: [...(data.bookingWindows || []), ...defaults], exceptions: data.exceptions || [] }); setSpecial(x => x.branchId ? x : { ...x, branchId: data.restaurant.branches[0]?.id || "" }); }).catch(e => setError(e instanceof Error ? e.message : "No se pudo cargar")); }, [token]);
  useEffect(() => { if (!special.branchId) return; let active = true; setSpecial(x => ({ ...x, loading: true })); const query = new URLSearchParams({ branchId: special.branchId }); if (special.serviceDate) query.set("serviceDate", special.serviceDate); fetch(`${API_URL}/restaurant/online-booking/special-services?${query}`, { headers: { Authorization: `Bearer ${token}` } }).then(async r => { if (!r.ok) throw new Error("No se pudieron cargar los servicios especiales."); return r.json() as Promise<SpecialService[]>; }).then(rows => { if (active) setSpecial(x => ({ ...x, rows: x.serviceDate ? rows : [], savedRows: x.serviceDate ? rows : [], allRows: rows, loading: false })); }).catch(e => { if (active) { setError(e instanceof Error ? e.message : "No se pudieron cargar los servicios especiales."); setSpecial(x => ({ ...x, loading: false })); } }); return () => { active = false; }; }, [special.branchId, special.serviceDate, token]);
- const update = (key: keyof Settings, value: string | boolean | number | null) => setConfig(c => c ? { ...c, settings: { ...c.settings, [key]: value } } : c);
+ const update: UpdateSettings = (key, value) => {
+   setConfig(c => c ? { ...c, settings: { ...c.settings, [key]: value } } : c);
+   setSaved(false);
+ };
+ const uploadLogo = async (file: File) => {
+   setError("");
+   if (file.size > 2 * 1024 * 1024) {
+     setError("Elegí una imagen de hasta 2 MB.");
+     return;
+   }
+   const body = new FormData();
+   body.set("file", file);
+   setUploadingLogo(true);
+   try {
+     const response = await fetch(`${API_URL}/restaurant/online-booking/logo`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body });
+     const result = await response.json().catch(() => null);
+     if (!response.ok || !bookingLogoUrl(result?.path, API_URL)) {
+       throw new Error(typeof result?.message === "string" ? result.message : "No se pudo subir el logo.");
+     }
+     update("publicLogoPath", result.path);
+   } catch (reason) {
+     setError(reason instanceof Error ? reason.message : "No se pudo subir el logo.");
+   } finally {
+     setUploadingLogo(false);
+   }
+ };
  const updateWindow = (branchId: string, weekday: number, service: Window["service"], key: keyof Window, value: string | boolean | number) => setConfig(c => c ? { ...c, bookingWindows: c.bookingWindows.map(x => x.branchId === branchId && x.weekday === weekday && x.service === service ? { ...x, [key]: value } : x) } : c);
  const addException = (branchId: string) => setConfig(c => c ? { ...c, exceptions: [...c.exceptions, { branchId, serviceDate: "", type: "closed", windows: [] }] } : c);
  const updateException = (index: number, patch: Partial<Exception>) => setConfig(c => c ? { ...c, exceptions: c.exceptions.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) } : c);
@@ -40,9 +68,9 @@ export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "publ
  const continueAfterSave = async () => { if (!pending) return; setSaving(true); try { await saveSpecial(); setSpecial(x => ({ ...x, ...pending })); setPending(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudieron guardar los servicios especiales."); } finally { setSaving(false); } };
  const title = mode === "rules" ? "Reservas" : "Reservas online"; const publicUrl = useMemo(() => config ? (PUBLIC_BOOKING_ORIGIN ? `${PUBLIC_BOOKING_ORIGIN}/${config.restaurant.slug}` : `${window.location.origin}/reservar/${config.restaurant.slug}`) : "", [config]);
  if (currentUser?.role !== "restaurant_owner") return <WorkspaceShell title={title} description="Configuración"><p>No tenés permiso para editar esta configuración.</p></WorkspaceShell>; if (!config) return <WorkspaceShell title={title} description="Configuración"><p>{error || "Cargando configuración..."}</p></WorkspaceShell>;
- return <WorkspaceShell title={title} description="Horarios y reglas compartidos por panel, web y WhatsApp."><div className="space-y-6">{mode === "public" ? <Public config={config} url={publicUrl} update={update} /> : <><Rules settings={config.settings} update={update}/><Schedules branches={config.restaurant.branches} windows={config.bookingWindows} update={updateWindow}/><SpecialServicesEditor branches={config.restaurant.branches} branchId={special.branchId} serviceDate={special.serviceDate} rows={special.rows} dirty={specialDirty} loading={special.loading} onBranchChange={branchId => select({ branchId, serviceDate: special.serviceDate })} onDateChange={serviceDate => select({ branchId: special.branchId, serviceDate })} onRowsChange={rows => setSpecial(x => ({ ...x, rows }))}/><Exceptions branches={config.restaurant.branches} values={config.exceptions} add={addException} update={updateException} remove={removeException}/></>}<div className="flex items-center justify-end gap-4"><p className="text-sm font-semibold text-emerald-700">{saved ? "Cambios guardados" : ""}</p><button disabled={saving || special.loading} onClick={() => void save()} className="inline-flex items-center gap-2 rounded-full bg-brand-orange px-6 py-3 font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "Guardando..." : "Guardar cambios"}</button></div>{error ? <p className="text-sm text-red-600">{error}</p> : null}</div>{pending ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl"><h2 className="text-lg font-extrabold">Hay cambios sin guardar</h2><p className="mt-2 text-sm text-neutral-600">Guardalos antes de cambiar de sede o fecha para no perderlos.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setPending(null)} className="rounded-full border px-4 py-2 font-bold">Cancelar</button><button onClick={() => { setSpecial(x => ({ ...x, ...pending })); setPending(null); }} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-700">Descartar</button><button disabled={saving} onClick={() => void continueAfterSave()} className="rounded-full bg-brand-orange px-4 py-2 font-bold text-white">Guardar y continuar</button></div></div></div> : null}</WorkspaceShell>;
+ return <WorkspaceShell title={title} description="Horarios y reglas compartidos por panel, web y WhatsApp."><div className="space-y-6">{mode === "public" ? <Public config={config} url={publicUrl} update={update} uploadLogo={uploadLogo} brandingBusy={saving || uploadingLogo} /> : <><Rules settings={config.settings} update={update}/><Schedules branches={config.restaurant.branches} windows={config.bookingWindows} update={updateWindow}/><SpecialServicesEditor branches={config.restaurant.branches} branchId={special.branchId} serviceDate={special.serviceDate} rows={special.rows} dirty={specialDirty} loading={special.loading} onBranchChange={branchId => select({ branchId, serviceDate: special.serviceDate })} onDateChange={serviceDate => select({ branchId: special.branchId, serviceDate })} onRowsChange={rows => setSpecial(x => ({ ...x, rows }))}/><Exceptions branches={config.restaurant.branches} values={config.exceptions} add={addException} update={updateException} remove={removeException}/></>}<div className="flex items-center justify-end gap-4"><p className="text-sm font-semibold text-emerald-700">{saved ? "Cambios guardados" : ""}</p><button disabled={saving || special.loading || uploadingLogo} onClick={() => void save()} className="inline-flex items-center gap-2 rounded-full bg-brand-orange px-6 py-3 font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "Guardando..." : "Guardar cambios"}</button></div>{error ? <p className="text-sm text-red-600">{error}</p> : null}</div>{pending ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl"><h2 className="text-lg font-extrabold">Hay cambios sin guardar</h2><p className="mt-2 text-sm text-neutral-600">Guardalos antes de cambiar de sede o fecha para no perderlos.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setPending(null)} className="rounded-full border px-4 py-2 font-bold">Cancelar</button><button onClick={() => { setSpecial(x => ({ ...x, ...pending })); setPending(null); }} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-700">Descartar</button><button disabled={saving} onClick={() => void continueAfterSave()} className="rounded-full bg-brand-orange px-4 py-2 font-bold text-white">Guardar y continuar</button></div></div></div> : null}</WorkspaceShell>;
 }
-function Public({ config, url, update }: { config: Config; url: string; update: (key: keyof Settings, value: string | boolean | number | null) => void }) {
+function Public({ config, url, update, uploadLogo, brandingBusy }: { config: Config; url: string; update: UpdateSettings; uploadLogo: (file: File) => Promise<void>; brandingBusy: boolean }) {
   const theme = config.settings.publicTheme || "classic";
   const nocturno = theme === "nocturno";
   const accent = config.settings.accentColor || "#FF5A00";
@@ -65,8 +93,45 @@ function Public({ config, url, update }: { config: Config; url: string; update: 
       </div>
       <p className="mt-3 text-xs text-neutral-500">El estilo <b>Actual</b> mantiene el diseño que ya tenías. <b>Campo</b> y <b>Bistró</b> cambian tipografía, superficies y formas, y usan este color como acento.</p>
       </>}
+      {nocturno ? <PublicBranding config={config} update={update} uploadLogo={uploadLogo} busy={brandingBusy} /> : null}
     </div>
   </section>;
+}
+function PublicBranding({ config, update, uploadLogo, busy }: { config: Config; update: UpdateSettings; uploadLogo: (file: File) => Promise<void>; busy: boolean }) {
+  const { publicLogoPath, publicDisplayName, showPublicName } = config.settings;
+  const logo = bookingLogoUrl(publicLogoPath, API_URL);
+
+  return <fieldset disabled={busy} className="mt-5 grid gap-5 rounded-2xl border border-brand-line p-4 disabled:opacity-60 md:grid-cols-2">
+    <legend className="px-2 text-sm font-bold text-brand-ink">Identidad del portal</legend>
+    <div className="space-y-2">
+      <Field label="Logo del portal">
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="foodie-input file:mr-3 file:rounded-full file:border-0 file:bg-brand-cloud file:px-3 file:py-1 file:font-semibold"
+          onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void uploadLogo(file);
+          }}
+        />
+      </Field>
+      <p className="text-xs text-neutral-500">PNG, JPG o WebP de hasta 2 MB.</p>
+      {logo ? <div className="flex flex-wrap items-center gap-3">
+        <img src={logo} alt="Vista previa del logo" className="max-h-20 max-w-48 rounded-lg bg-brand-ink object-contain p-2" />
+        <button type="button" className="text-sm font-semibold text-red-700 underline" onClick={() => update("publicLogoPath", null)}>Quitar logo</button>
+      </div> : null}
+    </div>
+    <div className="space-y-3">
+      <Field label="Nombre público">
+        <input type="text" maxLength={100} className="foodie-input" placeholder={config.restaurant.name} value={publicDisplayName ?? ""} onChange={event => update("publicDisplayName", event.target.value)} />
+      </Field>
+      <label className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
+        <input type="checkbox" className="h-4 w-4 accent-brand-orange" checked={showPublicName ?? true} onChange={event => update("showPublicName", event.target.checked)} />
+        Mostrar nombre en el portal
+      </label>
+    </div>
+  </fieldset>;
 }
 function Rules({ settings, update }: { settings: Settings; update: (key: keyof Settings, value: string | boolean | number | null) => void }) { return <section className="rounded-[26px] border border-brand-line bg-white p-5"><h2 className="font-extrabold">Reglas generales</h2><div className="mt-5 grid gap-4 md:grid-cols-2"><Field label="Anticipación mínima (minutos)"><input type="number" value={settings.minAdvanceMinutes} onChange={e => update("minAdvanceMinutes", Number(e.target.value))} className="foodie-input" /></Field><Field label="Anticipación máxima (días)"><input type="number" value={settings.maxAdvanceDays} onChange={e => update("maxAdvanceDays", Number(e.target.value))} className="foodie-input" /></Field></div></section>; }
 function Schedules({ branches, windows, update }: { branches: Config["restaurant"]["branches"]; windows: Window[]; update: (branchId: string, weekday: number, service: Window["service"], key: keyof Window, value: string | boolean | number) => void }) { return <section className="rounded-[26px] border border-brand-line bg-white p-5"><h2 className="font-extrabold">Horarios por sede</h2>{branches.map(branch => <div key={branch.id} className="mt-6">{days.map((day, weekday) => <div key={day} className="border-t py-3"><b>{day}</b>{services.map(service => { const row = windows.find(x => x.branchId === branch.id && x.weekday === weekday && x.service === service.key)!; return <div key={service.key} className="mt-2 grid grid-cols-4 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={row.isEnabled} onChange={e => update(branch.id, weekday, service.key, "isEnabled", e.target.checked)} />{service.label}</label><input type="time" value={row.startTime} onChange={e => update(branch.id, weekday, service.key, "startTime", e.target.value)} className="foodie-input py-2" /><input type="time" value={row.endTime} onChange={e => update(branch.id, weekday, service.key, "endTime", e.target.value)} className="foodie-input py-2" /><input type="number" min="5" value={row.intervalMin} onChange={e => update(branch.id, weekday, service.key, "intervalMin", Number(e.target.value))} className="foodie-input py-2" /></div>; })}</div>)}</div>)}</section>; }

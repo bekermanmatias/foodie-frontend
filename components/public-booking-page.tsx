@@ -5,13 +5,14 @@ import { FaInstagram, FaMapMarkerAlt, FaPhoneAlt, FaUtensils, FaWhatsapp } from 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
+import { bookingLogoUrl } from "../lib/public-booking-branding";
 import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const QUICK_DATE_COUNT = 5;
 
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
-type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
+type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; portalBranding?: { logoPath: string | null; displayName: string | null }; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
 type Slot = { time: string; departureTime?: string };
 type CalendarDateStatus = "unavailable" | "available" | "whatsapp-only";
 type Confirmation = { status?: string; deposit?: { requiredAmount: string; dueAt?: string; instructions?: { bankAlias?: string; bankCbu?: string; bankHolder?: string } }; code: string; branch: string; date: string; time: string; partySize: number };
@@ -273,6 +274,9 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const previousStep = useRef(step);
   const theme = THEMES[profile?.publicTheme || "classic"] || THEMES.classic;
   const nocturno = theme.key === "nocturno";
+  const portalBranding = nocturno ? profile?.portalBranding : undefined;
+  const portalLogo = bookingLogoUrl(portalBranding?.logoPath, API_URL);
+  const portalName = portalBranding ? portalBranding.displayName : profile?.name;
   const GuestCounter = nocturno ? NocturnoCounter : Counter;
 
   useEffect(() => {
@@ -394,7 +398,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   if (error && !profile) return <PublicFrame theme={theme} name={theme.label}><Notice theme={theme} title="Reservas online" text={error} /></PublicFrame>;
   if (!profile) return null;
 
-  return <PublicFrame theme={theme} themeStyle={themeVariables} cover={profile.coverImageUrl} logo={profile.logoUrl} name={profile.name}>
+  return <PublicFrame theme={theme} themeStyle={themeVariables} cover={profile.coverImageUrl} logo={portalLogo ? undefined : profile.logoUrl} name={profile.name}>
     <div ref={bookingContent} className={nocturno ? "mx-auto w-full px-5 py-7 sm:px-12 sm:py-12" : "mx-auto w-full max-w-xl px-5 py-7 sm:px-9 sm:py-10"}>
       <header className={theme.header}>
         {nocturno ? <>
@@ -404,7 +408,8 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
               <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(step, 4) * 25}%`, backgroundColor: accent }} />
             </div>
           </div>
-          <h1 className={theme.title}>{profile.name}</h1>
+          {portalLogo ? <img src={portalLogo} alt={portalName ? "" : `Logo de ${profile.name}`} className="mt-4 max-h-24 max-w-full object-contain object-left sm:max-h-28" /> : null}
+          <h1 className={portalName ? theme.title : "sr-only"}>{portalName || "Reserva online"}</h1>
         </> : <>
           <div className="flex items-start justify-between">
             <div>
