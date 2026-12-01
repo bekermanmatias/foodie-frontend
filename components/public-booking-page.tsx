@@ -8,6 +8,7 @@ import { cn } from "../lib/cn";
 import { NOCTURNO_ACCENT, type PublicThemeKey } from "../lib/public-booking-theme";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
+const QUICK_DATE_COUNT = 5;
 
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
 type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
@@ -266,6 +267,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [slots, setSlots] = useState<Slot[]>([]);
   const [whatsappOnlyDates, setWhatsappOnlyDates] = useState<Set<string>>(new Set());
   const [nocturnoDateStatus, setNocturnoDateStatus] = useState<CalendarDateStatus>("unavailable");
+  const [nocturnoQuickPage, setNocturnoQuickPage] = useState(0);
   const [fullName, setFullName] = useState(""); const [phone, setPhone] = useState(""); const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true); const [slotsLoading, setSlotsLoading] = useState(false); const [validating, setValidating] = useState(false); const [error, setError] = useState(""); const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const bookingContent = useRef<HTMLDivElement>(null);
@@ -337,8 +339,10 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     setError("");
   };
   const resetDate = () => {
-    if (nocturno) chooseNocturnoDate("");
-    else chooseDate("");
+    if (nocturno) {
+      setNocturnoQuickPage(0);
+      chooseNocturnoDate("");
+    } else chooseDate("");
   };
   const selectedStyle = (active: boolean) => active && theme.accentOutline ? { borderColor: accent, backgroundColor: softColor(accent, theme.softAlpha) } : undefined;
   const accentText = theme.autoContrast ? contrastText(accent, nocturno) : "#FFFFFF";
@@ -429,6 +433,8 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
           branch={branch}
           partySize={partySize}
           value={date}
+          quickPage={nocturnoQuickPage}
+          onQuickPageChange={setNocturnoQuickPage}
           onChange={chooseNocturnoDate}
           onDateStatusChange={setNocturnoDateStatus}
           selectionStyle={{ backgroundColor: accent, color: accentText }}
@@ -507,27 +513,31 @@ type CalendarMonth = {
   whatsappOnly: Set<string>;
 };
 
-function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onChange, onDateStatusChange, selectionStyle }: {
+function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, quickPage, onQuickPageChange, onChange, onDateStatusChange, selectionStyle }: {
   theme: BookingTheme;
   restaurantSlug: string;
   branch: string;
   partySize: number;
   value: string;
+  quickPage: number;
+  onQuickPageChange: (page: number) => void;
   onChange: (value: string) => void;
   onDateStatusChange: (status: CalendarDateStatus) => void;
   selectionStyle: CSSProperties;
 }) {
   const [today] = useState(argentinaToday);
-  const nearbyDates = Array.from({ length: 5 }, (_, index) => {
+  const quickDates = Array.from({ length: QUICK_DATE_COUNT }, (_, index) => {
     const day = new Date(`${today}T12:00:00Z`);
-    day.setUTCDate(day.getUTCDate() + index);
+    day.setUTCDate(day.getUTCDate() + quickPage * QUICK_DATE_COUNT + index);
     return day.toISOString().slice(0, 10);
   });
-  const [fullCalendar, setFullCalendar] = useState(Boolean(value && !nearbyDates.includes(value)));
+  const [fullCalendar, setFullCalendar] = useState(Boolean(value && !quickDates.includes(value)));
   const [month, setMonth] = useState((value || today).slice(0, 7));
   const [months, setMonths] = useState<Record<string, CalendarMonth | "error">>({});
-  const firstMonth = fullCalendar ? month : today.slice(0, 7);
-  const lastMonth = fullCalendar ? month : nearbyDates[4].slice(0, 7);
+  const firstQuickDate = quickDates[0];
+  const lastQuickDate = quickDates[QUICK_DATE_COUNT - 1];
+  const firstMonth = fullCalendar ? month : firstQuickDate.slice(0, 7);
+  const lastMonth = fullCalendar ? month : lastQuickDate.slice(0, 7);
   const visibleMonths = firstMonth === lastMonth ? [firstMonth] : [firstMonth, lastMonth];
   const loading = Boolean(branch) && visibleMonths.some((key) => !months[key]);
   const failed = visibleMonths.some((key) => months[key] === "error");
@@ -610,9 +620,10 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onC
   };
 
   const toggleCalendar = () => {
-    if (!fullCalendar) setMonth((value || today).slice(0, 7));
+    if (!fullCalendar) setMonth((value || firstQuickDate).slice(0, 7));
     setFullCalendar(!fullCalendar);
   };
+  const quickNavClass = cn(theme.calendarNav, "w-8 sm:w-11");
 
   return <div className={cn("relative", theme.panel)}>
     <fieldset className="w-full min-w-0" disabled={loading} aria-busy={loading} aria-label="Calendario de reservas">
@@ -632,7 +643,22 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onC
           {Array.from({ length: firstWeekday }, (_, index) => <span key={`empty-${index}`} />)}
           {Array.from({ length: daysInMonth }, (_, index) => dayButton(`${month}-${String(index + 1).padStart(2, "0")}`, false))}
         </div>
-      </> : <div className="grid grid-cols-5 gap-1 sm:gap-2">{nearbyDates.map((date) => dayButton(date, true))}</div>}
+      </> : <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
+        <button
+          type="button"
+          aria-label="Fechas anteriores"
+          disabled={quickPage === 0}
+          onClick={() => onQuickPageChange(quickPage - 1)}
+          className={cn(quickNavClass, quickPage === 0 && "invisible")}
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <div className="grid grid-cols-5 gap-1 sm:gap-2">{quickDates.map((date) => dayButton(date, true))}</div>
+        <button type="button" aria-label="Fechas siguientes" onClick={() => onQuickPageChange(quickPage + 1)} className={quickNavClass}>
+          <ChevronRight className="h-5 w-5" />
+        </button>
+        <p aria-live="polite" className="sr-only">Fechas del {formatArgentinaDate(firstQuickDate)} al {formatArgentinaDate(lastQuickDate)}</p>
+      </div>}
 
       {value ? <p className={cn("mt-3 text-center text-xs", theme.muted)} aria-live="polite">Fecha seleccionada · {formatArgentinaDate(value)}</p> : null}
     </fieldset>
@@ -646,8 +672,8 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onC
       <p role="status">No pudimos consultar todas las fechas.</p>
       <button type="button" className="min-h-11 rounded-lg px-2 font-semibold underline" onClick={() => setMonths((current) => Object.fromEntries(Object.entries(current).filter(([key, result]) => result !== "error" || !visibleMonths.includes(key))))}>Reintentar</button>
     </div> : null}
-    {!loading && !failed && (fullCalendar ? !availability(month)?.available.size : !nearbyDates.some((date) => availability(date)?.available.has(date))) ? <p role="status" className={cn("mt-3 text-center text-sm", theme.muted)}>
-      {fullCalendar ? "No hay fechas disponibles este mes." : "No hay fechas disponibles en los próximos días."}
+    {!loading && !failed && (fullCalendar ? !availability(month)?.available.size : !quickDates.some((date) => availability(date)?.available.has(date))) ? <p role="status" className={cn("mt-3 text-center text-sm", theme.muted)}>
+      {fullCalendar ? "No hay fechas disponibles este mes." : "No hay fechas disponibles en estas fechas."}
     </p> : null}
   </div>;
 }
