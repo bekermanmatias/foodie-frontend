@@ -1,7 +1,7 @@
 "use client";
 import { Copy, ExternalLink, Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { NOCTURNO_ACCENT, type PublicThemeKey } from "../lib/public-booking-theme";
+import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 import { WorkspaceShell } from "./workspace-shell";
 import { useWorkspace } from "./workspace-provider";
 import { SpecialServicesEditor, type SpecialService } from "./special-services-editor";
@@ -13,7 +13,7 @@ const publicThemes: Array<{ key: PublicThemeKey; label: string; description: str
   { key: "classic", label: "Actual", description: "Tarjeta moderna con tu color de marca.", accent: "#FF5A00", swatch: ["#FFFFFF", "#F7F7F5", "#FF5A00"] },
   { key: "campo", label: "Campo", description: "Papel crema, tipografía serif y cinta borgoña.", accent: "#7B2D26", swatch: ["#F3EEE6", "#FBF8F2", "#7B2D26"] },
   { key: "bistro", label: "Bistró", description: "Editorial oscuro con detalles dorados.", accent: "#C9A227", swatch: ["#141210", "#1E1B18", "#C9A227"] },
-  { key: "nocturno", label: "Nocturno", description: "Tarjeta carbón, controles claros y fechas rápidas.", accent: NOCTURNO_ACCENT, swatch: ["#201E1F", "#FAFAFA", NOCTURNO_ACCENT] }
+  { key: "nocturno", label: "Nocturno", description: "Tarjeta carbón, controles claros y fechas rápidas.", accent: NOCTURNO_PALETTE.accent, swatch: [NOCTURNO_PALETTE.surface, NOCTURNO_PALETTE.text, NOCTURNO_PALETTE.accent] }
 ];
 const accentPresets = ["#FF5A00", "#7B2D26", "#C9A227", "#1F6F5C", "#1D4ED8", "#111827"];
 type Window = { branchId: string; weekday: number; service: "lunch" | "dinner"; isEnabled: boolean; startTime: string; endTime: string; intervalMin: number };
@@ -44,6 +44,7 @@ export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "publ
 }
 function Public({ config, url, update }: { config: Config; url: string; update: (key: keyof Settings, value: string | boolean | number | null) => void }) {
   const theme = config.settings.publicTheme || "classic";
+  const nocturno = theme === "nocturno";
   const accent = config.settings.accentColor || "#FF5A00";
   const chooseTheme = (next: (typeof publicThemes)[number]) => {
     update("publicTheme", next.key);
@@ -53,15 +54,17 @@ function Public({ config, url, update }: { config: Config; url: string; update: 
     <div className="flex justify-between"><div><h2 className="font-extrabold">Habilitar reservas online</h2><p className="text-sm text-neutral-500">Los horarios se administran en Reservas.</p></div></div>
     <div className="mt-5 grid gap-4 md:grid-cols-2"><Field label="Link público"><input readOnly value={url} className="foodie-input" /></Field><div className="flex gap-2 self-end"><button onClick={() => navigator.clipboard.writeText(url)} className="rounded-full border p-3"><Copy className="h-4 w-4" /></button><a href={url} target="_blank" className="rounded-full bg-brand-orange p-3 text-white"><ExternalLink className="h-4 w-4" /></a></div><Field label="Mínimo de personas online"><input type="number" value={config.settings.minPartySize} onChange={e => update("minPartySize", Number(e.target.value))} className="foodie-input" /></Field><Field label="Máximo de personas online"><input type="number" value={config.settings.maxPartySize} onChange={e => update("maxPartySize", Number(e.target.value))} className="foodie-input" /></Field></div>
     <div className="mt-8 border-t border-brand-line pt-6">
-      <h3 className="font-extrabold">Apariencia del portal</h3><p className="text-sm text-neutral-500">Elegí el estilo y el color que verán tus clientes al reservar.</p>
+      <h3 className="font-extrabold">Apariencia del portal</h3><p className="text-sm text-neutral-500">{nocturno ? "Elegí el estilo que verán tus clientes al reservar." : "Elegí el estilo y el color que verán tus clientes al reservar."}</p>
       <p className="mt-5 text-sm font-semibold text-brand-ink">Estilo</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">{publicThemes.map(item => { const active = theme === item.key; return <button key={item.key} type="button" aria-pressed={active} onClick={() => chooseTheme(item)} className={`rounded-2xl border p-3 text-left transition ${active ? "border-brand-orange bg-[#FFF4ED] ring-2 ring-[#FF5A00]/20" : "border-brand-line bg-white hover:border-brand-orange/50"}`}><span className="flex gap-1.5">{item.swatch.map(color => <span key={color} className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: color }} />)}</span><span className="mt-2 block font-bold text-brand-ink">{item.label}</span><span className="mt-1 block text-xs text-neutral-500">{item.description}</span></button>; })}</div>
+      {nocturno ? <p className="mt-3 text-xs text-neutral-500">Nocturno usa una paleta fija de carbón, blanco y naranja.</p> : <>
       <p className="mt-5 text-sm font-semibold text-brand-ink">Color de acento</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 rounded-full border border-brand-line px-3 py-2"><input type="color" value={accent} onChange={e => update("accentColor", e.target.value.toUpperCase())} className="h-7 w-7 cursor-pointer rounded-full border-0 bg-transparent p-0" aria-label="Color de acento" /><span className="text-sm font-bold uppercase text-brand-ink">{accent}</span></label>
         {accentPresets.map(color => <button key={color} type="button" onClick={() => update("accentColor", color)} aria-label={`Usar color ${color}`} title={color} className={`h-8 w-8 rounded-full border-2 transition ${accent.toUpperCase() === color ? "border-brand-ink" : "border-black/10 hover:border-brand-ink/40"}`} style={{ backgroundColor: color }} />)}
       </div>
       <p className="mt-3 text-xs text-neutral-500">El estilo <b>Actual</b> mantiene el diseño que ya tenías. <b>Campo</b> y <b>Bistró</b> cambian tipografía, superficies y formas, y usan este color como acento.</p>
+      </>}
     </div>
   </section>;
 }

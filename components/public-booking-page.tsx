@@ -5,7 +5,7 @@ import { FaInstagram, FaMapMarkerAlt, FaPhoneAlt, FaUtensils, FaWhatsapp } from 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
-import { NOCTURNO_ACCENT, type PublicThemeKey } from "../lib/public-booking-theme";
+import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const QUICK_DATE_COUNT = 5;
@@ -198,31 +198,31 @@ const THEMES: Record<PublicThemeKey, BookingTheme> = {
     error: "mt-5 rounded-[2px] border border-red-500/30 bg-red-500/10 p-4 text-sm font-semibold text-red-300"
   },
   nocturno: {
-    key: "nocturno", label: "Nocturno", defaultAccent: NOCTURNO_ACCENT,
-    page: "flex min-h-svh items-center justify-center bg-[#131213] p-3 sm:p-10",
+    key: "nocturno", label: "Nocturno", defaultAccent: NOCTURNO_PALETTE.accent,
+    page: "flex min-h-svh items-center justify-center bg-[#11100E] p-3 sm:p-10",
     overlay: "linear-gradient(rgba(12,11,12,.68),rgba(12,11,12,.73))",
-    card: "w-full max-w-[540px] rounded-[28px] bg-[#201E1F] text-[#FAFAFA] shadow-[0_24px_80px_rgba(0,0,0,.42)] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#9ED7FF]",
+    card: "w-full max-w-[640px] rounded-[28px] bg-[var(--booking-surface)] text-white shadow-[0_24px_80px_rgba(0,0,0,.42)] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#9ED7FF]",
     watermark: false, logo: "mx-auto h-16 max-w-[70%] pt-5 object-contain", ornament: false,
-    header: "mb-6",
-    eyebrow: "text-xs font-extrabold uppercase tracking-wide text-[#FAFAFA]",
-    title: "mt-4 break-words text-2xl font-semibold leading-tight sm:text-3xl",
+    header: "mb-6 sm:mb-8",
+    eyebrow: "text-xs font-extrabold uppercase tracking-wide text-white sm:text-base",
+    title: "mt-4 break-words text-2xl font-semibold leading-tight sm:text-[34px]",
     badge: "",
-    progressTrack: "h-1 w-full max-w-56 rounded-full bg-[#555052]",
-    headingTitle: "inline-block rounded-full bg-[var(--booking-accent)] px-3 py-1.5 text-xs font-extrabold uppercase leading-snug text-[color:var(--booking-accent-text)] sm:text-sm",
-    headingText: "mt-2 text-sm text-[#D0C9CC]",
+    progressTrack: "h-1.5 w-full max-w-[19.5rem] rounded-full bg-[#4C4C4C]",
+    headingTitle: "inline-block rounded-2xl bg-[var(--booking-accent)] px-3 py-1.5 text-[19px] font-extrabold uppercase leading-snug text-white",
+    headingText: "mt-2 text-sm text-[#EBEBEB] sm:text-base",
     option: "min-h-11 rounded-xl border px-4 py-2.5 text-left text-sm font-semibold",
-    optionActive: "border-[#FAFAFA]", optionIdle: "border-[#625D60] bg-[#302D2F] hover:bg-[#454044]", optionActiveText: "",
-    accentOutline: false, softAlpha: 0, autoContrast: true,
-    input: "min-h-11 w-full rounded-2xl bg-[#FAFAFA] px-4 py-2.5 text-base text-[#201E1F]",
-    fieldLabel: "block space-y-1.5 text-sm font-semibold text-[#FAFAFA]",
+    optionActive: "border-[color:var(--booking-accent)] bg-[var(--booking-control)]", optionIdle: "border-[#625D60] hover:bg-[var(--booking-control)]", optionActiveText: "",
+    accentOutline: false, softAlpha: 0, autoContrast: false,
+    input: "min-h-11 w-full rounded-2xl bg-white px-4 py-2.5 text-base text-[color:var(--booking-surface)]",
+    fieldLabel: "block space-y-1.5 text-sm font-semibold text-white",
     whatsapp: "group flex items-center gap-3 rounded-3xl border border-[color:var(--booking-accent)] px-3 py-2.5 transition hover:bg-[#363234]",
     whatsappLink: "mt-4 flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#64D990] px-4 py-2.5 text-sm font-bold text-[#A1EAB9] hover:bg-[#2D4034]",
-    whatsappHint: "mt-1 block text-xs text-[#D0C9CC]",
-    panel: "rounded-2xl bg-[#2A2729] p-2 sm:p-4",
+    whatsappHint: "mt-1 block text-xs text-[#EBEBEB]",
+    panel: "rounded-2xl p-2 sm:p-4",
     counterLabel: "",
-    control: "inline-flex h-11 w-12 items-center justify-center rounded-full text-[#201E1F] enabled:hover:bg-[#E5E0E2] disabled:opacity-35",
-    slot: "min-h-11 rounded-lg border px-2 py-3 text-sm font-semibold transition",
-    slotActive: "border-[#FAFAFA]", slotIdle: "border-transparent bg-[#383436] hover:bg-[#51494D]", slotActiveText: "",
+    control: "inline-flex h-11 w-12 items-center justify-center rounded-full text-[color:var(--booking-accent)] enabled:hover:bg-[#EBEBEB] disabled:opacity-35 sm:h-12",
+    slot: "min-h-11 rounded-lg border px-2 py-3 text-[19px] font-bold transition",
+    slotActive: "border-transparent", slotIdle: "border-transparent bg-[var(--booking-control)] hover:bg-[#4C4C4C]", slotActiveText: "",
     notice: "rounded-2xl border border-[#61595D] bg-[#2D292C] p-4",
     noticeTitle: "font-bold text-[#FAFAFA]", noticeText: "mt-2 text-sm text-[#D0C9CC]",
     summary: "mt-6 rounded-2xl bg-[#2D292C] p-5 text-left",
@@ -236,7 +236,7 @@ const THEMES: Record<PublicThemeKey, BookingTheme> = {
     calendarDayEnabled: "text-[#FAFAFA] hover:bg-[#454044]",
     calendarDayDisabled: "cursor-not-allowed text-[#91888D]",
     ghost: "inline-flex min-h-11 items-center justify-center rounded-full border border-[#70686C] px-3.5 hover:bg-[#383436]",
-    primary: "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-white/25 px-3 py-2.5 text-sm font-extrabold enabled:hover:brightness-110 disabled:opacity-55",
+    primary: "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-[19px] font-extrabold leading-snug text-white enabled:hover:brightness-95 disabled:opacity-55 sm:min-h-14",
     error: "mt-5 rounded-2xl border border-[#DA8A86] bg-[#3B2528] p-4 text-sm font-semibold text-[#FFD8D5]"
   }
 };
@@ -251,13 +251,12 @@ function softColor(hex: string, alpha: number) {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
-function contrastText(hex: string, useBlack = false) {
+function contrastText(hex: string) {
   const value = hex.replace("#", "");
   if (value.length !== 6) return "#FFFFFF";
   const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255).map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
   if (channels.some((channel) => Number.isNaN(channel))) return "#FFFFFF";
   const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-  if (useBlack) return luminance > 0.179 ? "#000000" : "#FFFFFF";
   return luminance > 0.2 ? "#141210" : "#FFFFFF";
 }
 
@@ -317,7 +316,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     previousStep.current = step;
   }, [nocturno, step]);
 
-  const accent = profile?.accentColor || theme.defaultAccent;
+  const accent = nocturno ? theme.defaultAccent : profile?.accentColor || theme.defaultAccent;
   const whatsappUrl = profile?.whatsappPhone ? `https://wa.me/${profile.whatsappPhone.replace(/\D/g, "")}` : null;
   const whatsappOnly = nocturno ? nocturnoDateStatus === "whatsapp-only" : whatsappOnlyDates.has(date);
   const dateBlocked = nocturno && step === 2 && nocturnoDateStatus !== "available";
@@ -345,13 +344,17 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     } else chooseDate("");
   };
   const selectedStyle = (active: boolean) => active && theme.accentOutline ? { borderColor: accent, backgroundColor: softColor(accent, theme.softAlpha) } : undefined;
-  const accentText = theme.autoContrast ? contrastText(accent, nocturno) : "#FFFFFF";
+  const accentText = theme.autoContrast ? contrastText(accent) : "#FFFFFF";
   const primaryStyle = { backgroundColor: accent, ...(theme.autoContrast ? { color: accentText } : {}) };
-  const themeVariables = nocturno ? { "--booking-accent": accent, "--booking-accent-text": accentText } as CSSProperties : undefined;
+  const themeVariables = nocturno ? {
+    "--booking-accent": NOCTURNO_PALETTE.accent,
+    "--booking-surface": NOCTURNO_PALETTE.surface,
+    "--booking-control": NOCTURNO_PALETTE.control,
+  } as CSSProperties : undefined;
   const onlineLimit = profile?.maxPartySize ?? 15;
   const whatsappCardTitle = `¿Mesa para más de ${nocturno ? 10 : onlineLimit} personas?`;
   const whatsappCardHint = "Escribinos y organizamos tu reserva por WhatsApp";
-  const whatsappCard = whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsapp}><span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]", nocturno ? "text-[#143320]" : "text-white")}><FaWhatsapp className="h-5 w-5" /></span><span className="text-left leading-tight"><span className="block text-sm font-extrabold">{whatsappCardTitle}</span><span className={theme.whatsappHint}>{whatsappCardHint}</span></span><ChevronRight className={cn("ml-auto h-5 w-5 transition-transform group-hover:translate-x-1", nocturno && "shrink-0")} /></a> : null;
+  const whatsappCard = whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsapp}><span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", nocturno ? "bg-[#05C141] text-white" : "bg-[#25D366] text-white")}><FaWhatsapp className="h-5 w-5" /></span><span className="text-left leading-tight"><span className="block text-sm font-extrabold">{whatsappCardTitle}</span><span className={theme.whatsappHint}>{whatsappCardHint}</span></span><ChevronRight className={cn("ml-auto h-5 w-5 transition-transform group-hover:translate-x-1", nocturno && "shrink-0 text-[color:var(--booking-accent)]")} /></a> : null;
   const continueLabel = nocturno ? [
     `Continuar con ${partySize} ${partySize === 1 ? "comensal" : "comensales"}`,
     "Continuar con la fecha",
@@ -391,8 +394,8 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   if (error && !profile) return <PublicFrame theme={theme} name={theme.label}><Notice theme={theme} title="Reservas online" text={error} /></PublicFrame>;
   if (!profile) return null;
 
-  return <PublicFrame theme={theme} accent={accent} cover={profile.coverImageUrl} logo={profile.logoUrl} name={profile.name}>
-    <div ref={bookingContent} className="mx-auto w-full max-w-xl px-5 py-7 sm:px-9 sm:py-10" style={themeVariables}>
+  return <PublicFrame theme={theme} themeStyle={themeVariables} cover={profile.coverImageUrl} logo={profile.logoUrl} name={profile.name}>
+    <div ref={bookingContent} className={nocturno ? "mx-auto w-full px-5 py-7 sm:px-12 sm:py-12" : "mx-auto w-full max-w-xl px-5 py-7 sm:px-9 sm:py-10"}>
       <header className={theme.header}>
         {nocturno ? <>
           <div className="flex items-center justify-between gap-4">
@@ -414,11 +417,11 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
         </>}
       </header>
 
-      {step === 1 ? <section className="space-y-5">
+      {step === 1 ? <section className={cn("space-y-5", nocturno && "sm:space-y-6")}>
         <Heading theme={theme} title={nocturno ? "¿Cuántos comensales?" : "¿Dónde querés reservar?"} text={nocturno && profile.branches.length <= 1 ? "Elegí la cantidad de personas." : "Elegí la sede y la cantidad de personas."} />
         {!nocturno || profile.branches.length > 1 ? <div className="grid gap-3">{profile.branches.map((item) => {
           const active = branch === item.slug;
-          return <button type="button" key={item.slug} aria-pressed={nocturno ? active : undefined} onClick={() => { setBranch(item.slug); resetDate(); }} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.option, active ? cn(theme.optionActive, theme.optionActiveText) : theme.optionIdle)}>{item.name}</button>;
+          return <button type="button" key={item.slug} aria-pressed={nocturno ? active : undefined} onClick={() => { setBranch(item.slug); resetDate(); }} style={selectedStyle(active)} className={cn(theme.option, active ? cn(theme.optionActive, theme.optionActiveText) : theme.optionIdle)}>{item.name}</button>;
         })}</div> : null}
         <GuestCounter theme={theme} value={partySize} min={profile.minPartySize} max={profile.maxPartySize} onChange={(value) => { setPartySize(value); resetDate(); }} />
         {whatsappCard}
@@ -437,7 +440,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
           onQuickPageChange={setNocturnoQuickPage}
           onChange={chooseNocturnoDate}
           onDateStatusChange={setNocturnoDateStatus}
-          selectionStyle={{ backgroundColor: accent, color: accentText }}
+          selectionStyle={{ backgroundColor: NOCTURNO_PALETTE.text, color: NOCTURNO_PALETTE.surface }}
         /> : <FoodieCalendar theme={theme} restaurantSlug={restaurantSlug} branch={branch} partySize={partySize} value={date} onChange={chooseDate} onWhatsappOnlyDatesChange={setWhatsappOnlyDates} accent={accent} />}
         {whatsappOnly ? <div className={theme.notice}>
           <h2 className={theme.noticeTitle}>Día especial · Solo WhatsApp</h2>
@@ -495,7 +498,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
           {validating ? "Verificando..." : step === 4 ? "Confirmar reserva" : continueLabel}<ChevronRight className={cn("h-4 w-4", nocturno && "shrink-0")} />
         </button> : null}
       </footer> : null}
-      {nocturno ? <p className="mt-7 text-center text-xs text-[#D0C9CC]">Desarrollado por <span className="font-bold text-[#FAFAFA]">foodie<span className="text-[#FF906D]">ai</span></span></p> : null}
+      {nocturno ? <p className="mt-7 text-center text-xs text-[#A7A6A7]">Desarrollado por <span className="font-bold">foodie<span className="text-[color:var(--booking-accent)]">ai</span></span></p> : null}
     </div>
   </PublicFrame>;
 }
@@ -678,9 +681,9 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, qui
   </div>;
 }
 
-function PublicFrame({ children, theme, cover, logo, name }: { children: React.ReactNode; theme: BookingTheme; accent?: string; cover?: string | null; logo?: string | null; name?: string }) {
+function PublicFrame({ children, theme, themeStyle, cover, logo, name }: { children: React.ReactNode; theme: BookingTheme; themeStyle?: CSSProperties; cover?: string | null; logo?: string | null; name?: string }) {
   const watermarkColor = theme.key === "bistro" ? "text-[#F4EFE6]/5" : "text-[#3A2E24]/5";
-  return <main className={theme.page} style={{ backgroundImage: cover ? `${theme.overlay}, url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+  return <main className={theme.page} style={{ ...themeStyle, backgroundImage: cover ? `${theme.overlay}, url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
     {theme.watermark && name ? <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-hidden">{["-", "0", "+"].map((key) => <span key={key} className={cn("whitespace-nowrap font-display text-[16vw] font-semibold uppercase leading-none tracking-[.1em] sm:text-[120px]", watermarkColor)}>{name}</span>)}</div> : null}
     <div className={theme.card}>{logo ? <img src={logo} alt={name || "Restaurante"} className={theme.logo} /> : null}{children}</div>
   </main>;
@@ -693,7 +696,7 @@ function Field({ theme, label, children }: { theme: BookingTheme; label: string;
 function Counter({ theme, value, min, max, onChange }: { theme: BookingTheme; value: number; min: number; max: number; onChange: (value: number) => void }) { return <div className={cn("flex items-center justify-between", theme.panel)}><span className={theme.counterLabel}>Personas</span><div className="flex items-center gap-5"><button type="button" disabled={value <= min} onClick={() => onChange(value - 1)} className={theme.control} aria-label="Restar persona"><Minus className="h-4 w-4" /></button><b className="w-6 text-center">{value}</b><button type="button" disabled={value >= max} onClick={() => onChange(value + 1)} className={theme.control} aria-label="Sumar persona"><Plus className="h-4 w-4" /></button></div></div>; }
 
 function NocturnoCounter({ theme, value, min, max, onChange }: Parameters<typeof Counter>[0]) {
-  return <div className="flex items-center justify-between rounded-full bg-[#FAFAFA] px-1 text-[#201E1F]">
+  return <div className="flex items-center justify-between rounded-full bg-white px-1 text-[color:var(--booking-surface)]">
     <button type="button" disabled={value <= min} onClick={() => onChange(value - 1)} className={theme.control} aria-label="Restar persona"><Minus className="h-4 w-4" /></button>
     <b className="w-8 text-center" aria-live="polite" aria-label={`${value} ${value === 1 ? "persona" : "personas"}`}>{value}</b>
     <button type="button" disabled={value >= max} onClick={() => onChange(value + 1)} className={theme.control} aria-label="Sumar persona"><Plus className="h-4 w-4" /></button>
