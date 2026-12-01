@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isAxiosError } from "axios";
+import { RefreshCw } from "lucide-react";
 import { chatApi } from "./chat-api";
 import { getChatModuleDefinition, isChatModuleAllowed } from "./chat-module-registry";
 import { ChatAuthProvider } from "./chat-auth";
@@ -189,6 +191,90 @@ function DataTable({ columns, rows, emptyLabel }: { columns: string[]; rows: Rea
   );
 }
 
+function getTemplateError(error: unknown, fallback: string) {
+  const message = isAxiosError<{ msg?: string }>(error) ? error.response?.data?.msg : null;
+  return message || fallback;
+}
+
+function ChatTemplatesModule() {
+  const [state, setState] = useState<ModuleState>(emptyState);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    chatApi.get("/templates", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setState({ loading: false, error: "", data });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setState({
+          loading: false,
+          error: getTemplateError(error, "No se pudieron cargar las plantillas."),
+          data: null
+        });
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  async function syncTemplates() {
+    setSyncing(true);
+    setSyncMessage("");
+    setState((current) => ({ ...current, error: "" }));
+    let synced = false;
+
+    try {
+      const { data: result } = await chatApi.post<{
+        createdCount: number;
+        syncedCount: number;
+        mediaFailedCount?: number;
+      }>("/templates/sync");
+      synced = true;
+      const { data } = await chatApi.get("/templates");
+      setState({ loading: false, error: "", data });
+
+      const mediaWarning = result.mediaFailedCount
+        ? ` Archivos multimedia con error: ${result.mediaFailedCount}.`
+        : "";
+      setSyncMessage(`Sincronización completada. Nuevas: ${result.createdCount}. Actualizadas: ${result.syncedCount}.${mediaWarning}`);
+    } catch (error: unknown) {
+      const message = synced
+        ? "Las plantillas se sincronizaron, pero no se pudo recargar la lista."
+        : getTemplateError(error, "No se pudieron sincronizar las plantillas con Meta.");
+      setState((current) => ({ ...current, error: message }));
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {syncMessage && <p role="status" className="text-sm text-neutral-600">{syncMessage}</p>}
+        <button
+          type="button"
+          onClick={() => void syncTemplates()}
+          disabled={state.loading || syncing}
+          className="inline-flex items-center gap-2 rounded-full border border-brand-line bg-white px-4 py-2 text-sm font-semibold text-brand-ink hover:border-brand-orange disabled:opacity-60"
+        >
+          <RefreshCw aria-hidden="true" className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+          {syncing ? "Actualizando plantillas…" : "Actualizar plantillas"}
+        </button>
+      </div>
+      {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
+      {state.loading ? (
+        <p role="status" className="rounded-[28px] border border-brand-line bg-white p-8 text-center text-sm text-neutral-500">
+          Cargando plantillas…
+        </p>
+      ) : state.data !== null ? (
+        <ChatModuleDataView moduleKey="templates" data={state.data} />
+      ) : null}
+    </div>
+  );
+}
+
 async function loadModuleData(moduleKey: string) {
   if (moduleKey === "campaigns") {
     const [campaigns, stats] = await Promise.all([
@@ -204,11 +290,6 @@ async function loadModuleData(moduleKey: string) {
       chatApi.get("/advisors/stats").catch(() => ({ data: { data: {} } }))
     ]);
     return { data: advisors.data.data || [], stats: stats.data.data || {} };
-  }
-
-  if (moduleKey === "templates") {
-    const response = await chatApi.get("/templates");
-    return response.data;
   }
 
   if (moduleKey === "advisorMetrics") {
@@ -232,7 +313,7 @@ export function ChatModulePage({ moduleKey }: { moduleKey: string }) {
       return;
     }
 
-    if (moduleKey === "campaigns" || moduleKey === "whatsappCampaigns" || moduleKey === "assistant") {
+    if (moduleKey === "campaigns" || moduleKey === "whatsappCampaigns" || moduleKey === "assistant" || moduleKey === "templates") {
       setState({ loading: false, error: "", data: null });
       return;
     }
@@ -288,6 +369,8 @@ export function ChatModulePage({ moduleKey }: { moduleKey: string }) {
             Volver al chat
           </button>
         </section>
+      ) : moduleKey === "templates" ? (
+        <ChatTemplatesModule key={chatSession.token} />
       ) : state.loading ? (
         <section className="rounded-[28px] border border-brand-line bg-white p-10 text-center text-sm text-neutral-500">
           Cargando módulo...
