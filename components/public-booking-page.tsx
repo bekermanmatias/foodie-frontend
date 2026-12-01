@@ -342,6 +342,11 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     ? `https://wa.me/${specialWhatsappPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`${specialLunchNotice.whatsappMessage} Sede: ${profile?.branches.find((item) => item.slug === branch)?.name || branch}. Somos ${partySize} personas.`)}`
     : null;
   const branchName = profile?.branches.find((item) => item.slug === branch)?.name || "";
+  const partyLabel = `${partySize} ${partySize === 1 ? "persona" : "personas"}`;
+  const slotSummary = nocturno ? `Para ${partyLabel} el ${formatArgentinaDate(date)}` : `${date} \u00b7 ${partySize} personas`;
+  const detailsSummary = nocturno
+    ? `${branchName}, ${formatArgentinaDate(date)} a las ${time}, ${partyLabel}`
+    : `${branchName} \u00b7 ${date} \u00b7 ${time} \u00b7 ${partySize} personas`;
   const firstSpecialSlot = slots.find((slot) => slot.departureTime);
   const goBack = () => { setError(""); if (nocturno) setSlotsLoading(false); setStep((current) => current - 1); };
   const chooseDate = (nextDate: string) => { setDate(nextDate); setTime(""); };
@@ -461,14 +466,14 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
           selectionStyle={{ backgroundColor: NOCTURNO_PALETTE.text, color: NOCTURNO_PALETTE.surface }}
         /> : <FoodieCalendar theme={theme} restaurantSlug={restaurantSlug} branch={branch} partySize={partySize} value={date} onChange={chooseDate} onWhatsappOnlyDatesChange={setWhatsappOnlyDates} accent={accent} />}
         {whatsappOnly ? <div className={theme.notice}>
-          <h2 className={theme.noticeTitle}>Día especial · Solo WhatsApp</h2>
+          <h2 className={theme.noticeTitle}>{nocturno ? "Día especial con reservas solo por WhatsApp" : "Día especial · Solo WhatsApp"}</h2>
           <p className={theme.noticeText}>Para esta fecha, las reservas se coordinan por WhatsApp.</p>
           {whatsappOnlyUrl ? <a href={whatsappOnlyUrl} target="_blank" rel="noreferrer" className={theme.whatsappLink}><FaWhatsapp className="h-5 w-5" />Consultar por WhatsApp</a> : <p className={theme.noticeText}>El WhatsApp de reservas no está disponible. Contactá al restaurante para consultar.</p>}
         </div> : null}
       </section> : null}
 
       {step >= 2 && step <= 4 && specialLunchNotice ? <aside className={cn(theme.notice, "my-6")} aria-label="Día de la Madre">
-        <p className={cn("text-xs font-bold uppercase tracking-wider", theme.muted)}>Domingo 18 de octubre de 2026 · Día de la Madre</p>
+        <p className={cn("text-xs font-bold uppercase tracking-wider", theme.muted)}>{nocturno ? "Día de la Madre, domingo 18 de octubre de 2026" : "Domingo 18 de octubre de 2026 · Día de la Madre"}</p>
         <h2 className={cn(theme.noticeTitle, "mt-2")}>{specialLunchNotice.title}</h2>
         <p className={theme.noticeText}><strong>{specialLunchNotice.introduction}</strong> {specialLunchNotice.benefits}</p>
         <p className={theme.noticeText}>Las reservas para el almuerzo requieren seña previa y se coordinan por WhatsApp. Para cenar, elegí uno de los horarios habituales disponibles en esta web.</p>
@@ -479,9 +484,9 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
         </details>
       </aside> : null}
 
-      {step === 3 ? <section className="space-y-6"><Heading theme={theme} title={specialLunchNotice ? "Elegí un horario para cenar" : "Elegí un horario"} text={`${date} \u00b7 ${partySize} personas`} />{slotsLoading ? <Loading accent={accent} /> : slots.length ? <><div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{slots.map((slot) => { const active = time === slot.time; return <button type="button" key={slot.time} aria-pressed={nocturno ? active : undefined} onClick={() => setTime(slot.time)} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.slot, active ? cn(theme.slotActive, theme.slotActiveText) : theme.slotIdle)}>{slot.time}</button>; })}</div>{firstSpecialSlot ? <p className={cn("text-xs leading-relaxed", theme.muted)}>Para el turno de las {firstSpecialSlot.time}, la mesa debe desocuparse a las {firstSpecialSlot.departureTime}.</p> : null}</> : <div className="space-y-4"><Notice theme={theme} title="Sin horarios" text={specialLunchNotice ? "No encontramos horarios disponibles para la cena. Para el almuerzo especial, contactanos por WhatsApp desde el aviso." : "No encontramos horarios para esta fecha. Probá con otro día."} />{whatsappCard}</div>}</section> : null}
+      {step === 3 ? <section className="space-y-6"><Heading theme={theme} title={specialLunchNotice ? "Elegí un horario para cenar" : "Elegí un horario"} text={slotSummary} />{slotsLoading ? <Loading accent={accent} /> : slots.length ? <><div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{slots.map((slot) => { const active = time === slot.time; return <button type="button" key={slot.time} aria-pressed={nocturno ? active : undefined} onClick={() => setTime(slot.time)} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.slot, active ? cn(theme.slotActive, theme.slotActiveText) : theme.slotIdle)}>{slot.time}</button>; })}</div>{firstSpecialSlot ? <p className={cn("text-xs leading-relaxed", theme.muted)}>Para el turno de las {firstSpecialSlot.time}, la mesa debe desocuparse a las {firstSpecialSlot.departureTime}.</p> : null}</> : <div className="space-y-4"><Notice theme={theme} title="Sin horarios" text={specialLunchNotice ? "No encontramos horarios disponibles para la cena. Para el almuerzo especial, contactanos por WhatsApp desde el aviso." : "No encontramos horarios para esta fecha. Probá con otro día."} />{whatsappCard}</div>}</section> : null}
 
-      {step === 4 ? <section className="space-y-5"><Heading theme={theme} title="Tus datos" text={`${branchName} \u00b7 ${date} \u00b7 ${time} \u00b7 ${partySize} personas`} /><Field theme={theme} label="Nombre y apellido"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className={theme.input} autoComplete="name" /></Field><Field theme={theme} label="Teléfono"><input value={phone} onChange={(event) => setPhone(event.target.value)} className={theme.input} inputMode="tel" autoComplete="tel" /></Field>{profile.commentsEnabled ? <Field theme={theme} label="Comentarios (opcional)"><textarea value={notes} onChange={(event) => setNotes(event.target.value)} className={cn(theme.input, "min-h-24")} /></Field> : null}</section> : null}
+      {step === 4 ? <section className="space-y-5"><Heading theme={theme} title="Tus datos" text={detailsSummary} /><Field theme={theme} label="Nombre y apellido"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className={theme.input} autoComplete="name" /></Field><Field theme={theme} label="Teléfono"><input value={phone} onChange={(event) => setPhone(event.target.value)} className={theme.input} inputMode="tel" autoComplete="tel" /></Field>{profile.commentsEnabled ? <Field theme={theme} label="Comentarios (opcional)"><textarea value={notes} onChange={(event) => setNotes(event.target.value)} className={cn(theme.input, "min-h-24")} /></Field> : null}</section> : null}
 
       {step === 5 ? <section className="py-6 text-center">
         <CheckCircle2 className="mx-auto h-16 w-16" style={{ color: accent }} />
@@ -491,7 +496,9 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
         <p className={cn("mt-3", theme.muted)}>{confirmation?.status === "pending" ? "Conservamos tu lugar. El equipo revisará la seña y confirmará la reserva manualmente." : "Tu reserva fue registrada correctamente."}</p>
         <div className={theme.summary}>
           <b>{confirmation?.branch}</b>
-          <p className="mt-2">{confirmation?.date} · {confirmation?.time}</p>
+          <p className="mt-2">{nocturno
+            ? `${formatArgentinaDate(confirmation?.date)} a las ${confirmation?.time}`
+            : <>{confirmation?.date} · {confirmation?.time}</>}</p>
           <p>{confirmation?.partySize} personas</p>
           <p className="mt-4 text-sm font-bold" style={nocturno ? undefined : { color: accent }}>Código: {confirmation?.code}</p>
         </div>
@@ -516,7 +523,6 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
           {validating ? "Verificando..." : step === 4 ? "Confirmar reserva" : continueLabel}<ChevronRight className={cn("h-4 w-4", nocturno && "shrink-0")} />
         </button> : null}
       </footer> : null}
-      {nocturno ? <p className="mt-7 text-center text-xs text-[#A7A6A7]">Desarrollado por <span className="font-bold">foodie<span className="text-[color:var(--booking-accent)]">ai</span></span></p> : null}
     </div>
   </PublicFrame>;
 }
@@ -624,7 +630,7 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, qui
       disabled={!enabled}
       aria-pressed={active}
       aria-label={`${label}${whatsappOnly ? ", solo WhatsApp" : ""}`}
-      title={whatsappOnly ? "Día especial · Solo WhatsApp" : undefined}
+      title={whatsappOnly ? "Día especial con reservas solo por WhatsApp" : undefined}
       onClick={() => onChange(date)}
       style={active ? selectionStyle : undefined}
       className={cn(
@@ -681,7 +687,7 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, qui
         <p aria-live="polite" className="sr-only">Fechas del {formatArgentinaDate(firstQuickDate)} al {formatArgentinaDate(lastQuickDate)}</p>
       </div>}
 
-      {value ? <p className={cn("mt-3 text-center text-xs", theme.muted)} aria-live="polite">Fecha seleccionada · {formatArgentinaDate(value)}</p> : null}
+      {value ? <p className={cn("mt-3 text-center text-xs", theme.muted)} aria-live="polite">Seleccionaste el {formatArgentinaDate(value)}</p> : null}
     </fieldset>
     <div role="status" className={loading ? "absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl bg-black/75 px-3 text-center text-sm font-semibold text-white" : "sr-only"}>
       {loading ? <>
