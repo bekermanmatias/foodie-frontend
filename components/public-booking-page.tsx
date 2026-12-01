@@ -2,7 +2,7 @@
 
 import { ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Minus, Plus } from "lucide-react";
 import { FaInstagram, FaMapMarkerAlt, FaPhoneAlt, FaUtensils, FaWhatsapp } from "react-icons/fa";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
 import { NOCTURNO_ACCENT, type PublicThemeKey } from "../lib/public-booking-theme";
@@ -12,7 +12,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
 type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
 type Slot = { time: string; departureTime?: string };
-type BookingDate = { date: string; whatsappOnly: boolean };
+type CalendarDateStatus = "unavailable" | "available" | "whatsapp-only";
 type Confirmation = { status?: string; deposit?: { requiredAmount: string; dueAt?: string; instructions?: { bankAlias?: string; bankCbu?: string; bankHolder?: string } }; code: string; branch: string; date: string; time: string; partySize: number };
 
 type BookingTheme = {
@@ -265,7 +265,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const [step, setStep] = useState(1); const [branch, setBranch] = useState(""); const [partySize, setPartySize] = useState(2);
   const [date, setDate] = useState(""); const [time, setTime] = useState(""); const [slots, setSlots] = useState<Slot[]>([]);
   const [whatsappOnlyDates, setWhatsappOnlyDates] = useState<Set<string>>(new Set());
-  const [nocturnoWhatsappOnly, setNocturnoWhatsappOnly] = useState(false);
+  const [nocturnoDateStatus, setNocturnoDateStatus] = useState<CalendarDateStatus>("unavailable");
   const [fullName, setFullName] = useState(""); const [phone, setPhone] = useState(""); const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true); const [slotsLoading, setSlotsLoading] = useState(false); const [validating, setValidating] = useState(false); const [error, setError] = useState(""); const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const bookingContent = useRef<HTMLDivElement>(null);
@@ -317,7 +317,8 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
 
   const accent = profile?.accentColor || theme.defaultAccent;
   const whatsappUrl = profile?.whatsappPhone ? `https://wa.me/${profile.whatsappPhone.replace(/\D/g, "")}` : null;
-  const whatsappOnly = nocturno ? nocturnoWhatsappOnly : whatsappOnlyDates.has(date);
+  const whatsappOnly = nocturno ? nocturnoDateStatus === "whatsapp-only" : whatsappOnlyDates.has(date);
+  const dateBlocked = nocturno && step === 2 && nocturnoDateStatus !== "available";
   const whatsappOnlyUrl = whatsappOnly && profile?.bookingWhatsappPhone
     ? `https://wa.me/${profile.bookingWhatsappPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola, quiero consultar por una reserva para el ${date.split("-").reverse().join("/")} en ${profile.branches.find((item) => item.slug === branch)?.name || branch}. Somos ${partySize} personas.`)}`
     : null;
@@ -330,14 +331,13 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const firstSpecialSlot = slots.find((slot) => slot.departureTime);
   const goBack = () => { setError(""); if (nocturno) setSlotsLoading(false); setStep((current) => current - 1); };
   const chooseDate = (nextDate: string) => { setDate(nextDate); setTime(""); };
-  const chooseNocturnoDate = (selection: BookingDate | null) => {
-    chooseDate(selection?.date || "");
-    setNocturnoWhatsappOnly(selection?.whatsappOnly ?? false);
+  const chooseNocturnoDate = (nextDate: string) => {
+    chooseDate(nextDate);
     setSlots([]);
     setError("");
   };
   const resetDate = () => {
-    if (nocturno) chooseNocturnoDate(null);
+    if (nocturno) chooseNocturnoDate("");
     else chooseDate("");
   };
   const selectedStyle = (active: boolean) => active && theme.accentOutline ? { borderColor: accent, backgroundColor: softColor(accent, theme.softAlpha) } : undefined;
@@ -358,7 +358,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     setError("");
     if (step === 1 && !branch) return setError("Eleg\u00ed una sede para continuar.");
     if (step === 2 && !date) return setError("Eleg\u00ed una fecha para continuar.");
-    if (step === 2 && whatsappOnly) return;
+    if (step === 2 && (whatsappOnly || dateBlocked)) return;
     if (step === 3) {
       if (!time) return setError("Eleg\u00ed un horario disponible.");
       setValidating(true);
@@ -430,6 +430,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
           partySize={partySize}
           value={date}
           onChange={chooseNocturnoDate}
+          onDateStatusChange={setNocturnoDateStatus}
           selectionStyle={{ backgroundColor: accent, color: accentText }}
         /> : <FoodieCalendar theme={theme} restaurantSlug={restaurantSlug} branch={branch} partySize={partySize} value={date} onChange={chooseDate} onWhatsappOnlyDatesChange={setWhatsappOnlyDates} accent={accent} />}
         {whatsappOnly ? <div className={theme.notice}>
@@ -484,7 +485,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
 
       {step < 5 ? <footer className="mt-8 flex gap-3">
         {step > 1 ? <button type="button" onClick={goBack} className={theme.ghost} aria-label="Atrás"><ArrowLeft className="h-4 w-4" /></button> : null}
-        {!(step === 2 && whatsappOnly) ? <button type="button" disabled={loading || slotsLoading || validating || (nocturno && ((step === 2 && !date) || (step === 3 && !time)))} onClick={() => void continueBooking()} style={primaryStyle} className={theme.primary}>
+        {!(step === 2 && whatsappOnly) ? <button type="button" disabled={loading || slotsLoading || validating || dateBlocked || (nocturno && step === 3 && !time)} onClick={() => void continueBooking()} style={primaryStyle} className={theme.primary}>
           {validating ? "Verificando..." : step === 4 ? "Confirmar reserva" : continueLabel}<ChevronRight className={cn("h-4 w-4", nocturno && "shrink-0")} />
         </button> : null}
       </footer> : null}
@@ -506,13 +507,14 @@ type CalendarMonth = {
   whatsappOnly: Set<string>;
 };
 
-function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onChange, selectionStyle }: {
+function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onChange, onDateStatusChange, selectionStyle }: {
   theme: BookingTheme;
   restaurantSlug: string;
   branch: string;
   partySize: number;
   value: string;
-  onChange: (value: BookingDate) => void;
+  onChange: (value: string) => void;
+  onDateStatusChange: (status: CalendarDateStatus) => void;
   selectionStyle: CSSProperties;
 }) {
   const [today] = useState(argentinaToday);
@@ -568,6 +570,15 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onC
     const result = months[date.slice(0, 7)];
     return result === "error" ? undefined : result;
   };
+  const selectedMonth = availability(value);
+  const dateStatus = loading || !selectedMonth?.available.has(value)
+    ? "unavailable"
+    : selectedMonth.whatsappOnly.has(value) ? "whatsapp-only" : "available";
+
+  useLayoutEffect(() => {
+    onDateStatusChange(dateStatus);
+  }, [dateStatus, onDateStatusChange]);
+
   const dayButton = (date: string, quick: boolean) => {
     const result = availability(date);
     const enabled = result?.available.has(date) ?? false;
@@ -583,7 +594,7 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onC
       aria-pressed={active}
       aria-label={`${label}${whatsappOnly ? ", solo WhatsApp" : ""}`}
       title={whatsappOnly ? "Día especial · Solo WhatsApp" : undefined}
-      onClick={() => onChange({ date, whatsappOnly })}
+      onClick={() => onChange(date)}
       style={active ? selectionStyle : undefined}
       className={cn(
         theme.calendarDay,
@@ -603,27 +614,34 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, onC
     setFullCalendar(!fullCalendar);
   };
 
-  return <div className={theme.panel}>
-    <button type="button" onClick={toggleCalendar} aria-expanded={fullCalendar} className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold hover:bg-[#454044]">
-      <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
-      {fullCalendar ? "Ver fechas próximas" : "Ver calendario completo"}
-    </button>
+  return <div className={cn("relative", theme.panel)}>
+    <fieldset className="w-full min-w-0" disabled={loading} aria-busy={loading} aria-label="Calendario de reservas">
+      <button type="button" onClick={toggleCalendar} aria-expanded={fullCalendar} className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold hover:bg-[#454044]">
+        <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {fullCalendar ? "Ver fechas próximas" : "Ver calendario completo"}
+      </button>
 
-    {fullCalendar ? <>
-      <div className="flex items-center justify-between">
-        <button type="button" aria-label="Mes anterior" onClick={() => moveMonth(-1)} className={theme.calendarNav}><ChevronLeft className="h-4 w-4" /></button>
-        <b className={theme.calendarMonth}>{monthDate.toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "UTC" })}</b>
-        <button type="button" aria-label="Mes siguiente" onClick={() => moveMonth(1)} className={theme.calendarNav}><ChevronRight className="h-4 w-4" /></button>
-      </div>
-      <div aria-hidden="true" className={theme.calendarWeekdays}>{"D L M M J V S".split(" ").map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
-      <div className="mt-3 grid grid-cols-7 gap-1">
-        {Array.from({ length: firstWeekday }, (_, index) => <span key={`empty-${index}`} />)}
-        {Array.from({ length: daysInMonth }, (_, index) => dayButton(`${month}-${String(index + 1).padStart(2, "0")}`, false))}
-      </div>
-    </> : <div className="grid grid-cols-5 gap-1 sm:gap-2">{nearbyDates.map((date) => dayButton(date, true))}</div>}
+      {fullCalendar ? <>
+        <div className="flex items-center justify-between">
+          <button type="button" aria-label="Mes anterior" onClick={() => moveMonth(-1)} className={theme.calendarNav}><ChevronLeft className="h-4 w-4" /></button>
+          <b className={theme.calendarMonth}>{monthDate.toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: "UTC" })}</b>
+          <button type="button" aria-label="Mes siguiente" onClick={() => moveMonth(1)} className={theme.calendarNav}><ChevronRight className="h-4 w-4" /></button>
+        </div>
+        <div aria-hidden="true" className={theme.calendarWeekdays}>{"D L M M J V S".split(" ").map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
+        <div className="mt-3 grid grid-cols-7 gap-1">
+          {Array.from({ length: firstWeekday }, (_, index) => <span key={`empty-${index}`} />)}
+          {Array.from({ length: daysInMonth }, (_, index) => dayButton(`${month}-${String(index + 1).padStart(2, "0")}`, false))}
+        </div>
+      </> : <div className="grid grid-cols-5 gap-1 sm:gap-2">{nearbyDates.map((date) => dayButton(date, true))}</div>}
 
-    {value ? <p className={cn("mt-3 text-center text-xs", theme.muted)} aria-live="polite">Fecha seleccionada · {formatArgentinaDate(value)}</p> : null}
-    {loading ? <p role="status" className={cn("mt-3 text-center text-xs", theme.muted)}>Actualizando fechas...</p> : null}
+      {value ? <p className={cn("mt-3 text-center text-xs", theme.muted)} aria-live="polite">Fecha seleccionada · {formatArgentinaDate(value)}</p> : null}
+    </fieldset>
+    <div role="status" className={loading ? "absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl bg-black/75 px-3 text-center text-sm font-semibold text-white" : "sr-only"}>
+      {loading ? <>
+        <Loader2 className="h-10 w-10 motion-safe:animate-spin" strokeWidth={2.5} aria-hidden="true" />
+        <span>Actualizando fechas…</span>
+      </> : null}
+    </div>
     {failed ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
       <p role="status">No pudimos consultar todas las fechas.</p>
       <button type="button" className="min-h-11 rounded-lg px-2 font-semibold underline" onClick={() => setMonths((current) => Object.fromEntries(Object.entries(current).filter(([key, result]) => result !== "error" || !visibleMonths.includes(key))))}>Reintentar</button>
