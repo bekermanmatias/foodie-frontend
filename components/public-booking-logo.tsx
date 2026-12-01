@@ -2,9 +2,9 @@ import { DEFAULT_BOOKING_LOGO_APPEARANCE, type BookingLogoAppearance } from "../
 import { cn } from "../lib/cn";
 
 const logoSizes: Record<BookingLogoAppearance["size"], string> = {
-  small: "max-h-14 sm:max-h-16",
-  medium: "max-h-24 sm:max-h-28",
-  large: "max-h-32 sm:max-h-40",
+  small: "max-h-12 sm:max-h-16",
+  medium: "max-h-20 sm:max-h-28",
+  large: "max-h-28 sm:max-h-40",
 };
 
 const logoBackgrounds: Record<BookingLogoAppearance["background"], string> = {
