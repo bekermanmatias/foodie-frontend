@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { argentinaToday, formatArgentinaDate } from "../lib/argentina-date";
 import { cn } from "../lib/cn";
 import { bookingLogoUrl, type BookingLogoAppearance } from "../lib/public-booking-branding";
-import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
+import { FOODIE_THEME_LABEL, NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 import { NocturnoBookingConfirmation, type BookingConfirmation } from "./nocturno-booking-confirmation";
 import { PublicBookingLogo } from "./public-booking-logo";
 
@@ -201,7 +201,7 @@ const THEMES: Record<PublicThemeKey, BookingTheme> = {
     error: "mt-5 rounded-[2px] border border-red-500/30 bg-red-500/10 p-4 text-sm font-semibold text-red-300"
   },
   nocturno: {
-    key: "nocturno", label: "Nocturno", defaultAccent: NOCTURNO_PALETTE.accent,
+    key: "nocturno", label: FOODIE_THEME_LABEL, defaultAccent: NOCTURNO_PALETTE.accent,
     page: "flex min-h-svh items-center justify-center bg-[#11100E] p-3 sm:p-10",
     overlay: "linear-gradient(rgba(12,11,12,.68),rgba(12,11,12,.73))",
     card: "w-full max-w-[640px] rounded-[28px] bg-[var(--booking-surface)] text-white shadow-[0_24px_80px_rgba(0,0,0,.42)] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#9ED7FF]",

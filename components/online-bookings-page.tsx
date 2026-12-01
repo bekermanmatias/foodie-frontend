@@ -2,7 +2,7 @@
 import { Copy, ExternalLink, Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { bookingLogoUrl, DEFAULT_BOOKING_LOGO_APPEARANCE, type BookingLogoAppearance } from "../lib/public-booking-branding";
-import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
+import { FOODIE_THEME_LABEL, NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
 import { WorkspaceShell } from "./workspace-shell";
 import { useWorkspace } from "./workspace-provider";
 import { SpecialServicesEditor, type SpecialService } from "./special-services-editor";
@@ -15,7 +15,7 @@ const publicThemes: Array<{ key: PublicThemeKey; label: string; description: str
   { key: "classic", label: "Actual", description: "Tarjeta moderna con tu color de marca.", accent: "#FF5A00", swatch: ["#FFFFFF", "#F7F7F5", "#FF5A00"] },
   { key: "campo", label: "Campo", description: "Papel crema, tipografía serif y cinta borgoña.", accent: "#7B2D26", swatch: ["#F3EEE6", "#FBF8F2", "#7B2D26"] },
   { key: "bistro", label: "Bistró", description: "Editorial oscuro con detalles dorados.", accent: "#C9A227", swatch: ["#141210", "#1E1B18", "#C9A227"] },
-  { key: "nocturno", label: "Nocturno", description: "Tarjeta carbón, controles claros y fechas rápidas.", accent: NOCTURNO_PALETTE.accent, swatch: [NOCTURNO_PALETTE.surface, NOCTURNO_PALETTE.text, NOCTURNO_PALETTE.accent] }
+  { key: "nocturno", label: FOODIE_THEME_LABEL, description: "Tarjeta carbón, controles claros y fechas rápidas.", accent: NOCTURNO_PALETTE.accent, swatch: [NOCTURNO_PALETTE.surface, NOCTURNO_PALETTE.text, NOCTURNO_PALETTE.accent] }
 ];
 const accentPresets = ["#FF5A00", "#7B2D26", "#C9A227", "#1F6F5C", "#1D4ED8", "#111827"];
 type Window = { branchId: string; weekday: number; service: "lunch" | "dinner"; isEnabled: boolean; startTime: string; endTime: string; intervalMin: number };
@@ -86,7 +86,7 @@ function Public({ config, url, update, uploadLogo, brandingBusy }: { config: Con
       <h3 className="font-extrabold">Apariencia del portal</h3><p className="text-sm text-neutral-500">{nocturno ? "Elegí el estilo que verán tus clientes al reservar." : "Elegí el estilo y el color que verán tus clientes al reservar."}</p>
       <p className="mt-5 text-sm font-semibold text-brand-ink">Estilo</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">{publicThemes.map(item => { const active = theme === item.key; return <button key={item.key} type="button" aria-pressed={active} onClick={() => chooseTheme(item)} className={`rounded-2xl border p-3 text-left transition ${active ? "border-brand-orange bg-[#FFF4ED] ring-2 ring-[#FF5A00]/20" : "border-brand-line bg-white hover:border-brand-orange/50"}`}><span className="flex gap-1.5">{item.swatch.map(color => <span key={color} className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: color }} />)}</span><span className="mt-2 block font-bold text-brand-ink">{item.label}</span><span className="mt-1 block text-xs text-neutral-500">{item.description}</span></button>; })}</div>
-      {nocturno ? <p className="mt-3 text-xs text-neutral-500">Nocturno usa una paleta fija de carbón, blanco y naranja.</p> : <>
+      {nocturno ? <p className="mt-3 text-xs text-neutral-500">{FOODIE_THEME_LABEL} usa una paleta fija de carbón, blanco y naranja.</p> : <>
       <p className="mt-5 text-sm font-semibold text-brand-ink">Color de acento</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 rounded-full border border-brand-line px-3 py-2"><input type="color" value={accent} onChange={e => update("accentColor", e.target.value.toUpperCase())} className="h-7 w-7 cursor-pointer rounded-full border-0 bg-transparent p-0" aria-label="Color de acento" /><span className="text-sm font-bold uppercase text-brand-ink">{accent}</span></label>
