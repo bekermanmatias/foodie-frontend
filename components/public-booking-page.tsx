@@ -10,6 +10,7 @@ import { NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-the
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const QUICK_DATE_COUNT = 5;
+const NOCTURNO_MAX_PARTY_SIZE = 10;
 
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
 type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; portalBranding?: { logoPath: string | null; displayName: string | null }; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
@@ -261,6 +262,10 @@ function contrastText(hex: string) {
   return luminance > 0.2 ? "#141210" : "#FFFFFF";
 }
 
+function bookingPartyLimit(profile: Profile) {
+  return profile.publicTheme === "nocturno" ? Math.min(profile.maxPartySize, NOCTURNO_MAX_PARTY_SIZE) : profile.maxPartySize;
+}
+
 export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [step, setStep] = useState(1); const [branch, setBranch] = useState(""); const [partySize, setPartySize] = useState(2);
@@ -282,7 +287,11 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   useEffect(() => {
     fetch(`${API_URL}/public/reservations/${restaurantSlug}`)
       .then(async (response) => { if (!response.ok) throw new Error(response.status === 409 ? "Las reservas online no est\u00e1n disponibles." : "No encontramos este restaurante."); return response.json() as Promise<Profile>; })
-      .then((data) => { setProfile(data); setBranch(data.branches[0]?.slug || ""); setPartySize(Math.max(data.minPartySize, Math.min(2, data.maxPartySize))); })
+      .then((data) => {
+        setProfile(data);
+        setBranch(data.branches[0]?.slug || "");
+        setPartySize(Math.min(bookingPartyLimit(data), Math.max(data.minPartySize, 2)));
+      })
       .catch((reason) => setError(reason.message)).finally(() => setLoading(false));
   }, [restaurantSlug]);
 
@@ -355,8 +364,9 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
     "--booking-surface": NOCTURNO_PALETTE.surface,
     "--booking-control": NOCTURNO_PALETTE.control,
   } as CSSProperties : undefined;
-  const onlineLimit = profile?.maxPartySize ?? 15;
-  const whatsappCardTitle = `¿Mesa para más de ${nocturno ? 10 : onlineLimit} personas?`;
+  const onlineLimit = profile ? bookingPartyLimit(profile) : 15;
+  const canChoosePartySize = !nocturno || (profile?.minPartySize ?? 1) <= onlineLimit;
+  const whatsappCardTitle = `¿Mesa para más de ${nocturno ? NOCTURNO_MAX_PARTY_SIZE : onlineLimit} personas?`;
   const whatsappCardHint = "Escribinos y organizamos tu reserva por WhatsApp";
   const whatsappCard = whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsapp}><span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", nocturno ? "bg-[#05C141] text-white" : "bg-[#25D366] text-white")}><FaWhatsapp className="h-5 w-5" /></span><span className="text-left leading-tight"><span className="block text-sm font-extrabold">{whatsappCardTitle}</span><span className={theme.whatsappHint}>{whatsappCardHint}</span></span><ChevronRight className={cn("ml-auto h-5 w-5 transition-transform group-hover:translate-x-1", nocturno && "shrink-0 text-[color:var(--booking-accent)]")} /></a> : null;
   const continueLabel = nocturno ? [
@@ -367,6 +377,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
 
   const continueBooking = async () => {
     setError("");
+    if (step === 1 && !canChoosePartySize) return;
     if (step === 1 && !branch) return setError("Eleg\u00ed una sede para continuar.");
     if (step === 2 && !date) return setError("Eleg\u00ed una fecha para continuar.");
     if (step === 2 && (whatsappOnly || dateBlocked)) return;
@@ -423,12 +434,14 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
       </header>
 
       {step === 1 ? <section className={cn("space-y-5", nocturno && "sm:space-y-6")}>
-        <Heading theme={theme} title={nocturno ? "¿Cuántos comensales?" : "¿Dónde querés reservar?"} text={nocturno && profile.branches.length <= 1 ? "Elegí la cantidad de personas." : "Elegí la sede y la cantidad de personas."} />
-        {!nocturno || profile.branches.length > 1 ? <div className="grid gap-3">{profile.branches.map((item) => {
-          const active = branch === item.slug;
-          return <button type="button" key={item.slug} aria-pressed={nocturno ? active : undefined} onClick={() => { setBranch(item.slug); resetDate(); }} style={selectedStyle(active)} className={cn(theme.option, active ? cn(theme.optionActive, theme.optionActiveText) : theme.optionIdle)}>{item.name}</button>;
-        })}</div> : null}
-        <GuestCounter theme={theme} value={partySize} min={profile.minPartySize} max={profile.maxPartySize} onChange={(value) => { setPartySize(value); resetDate(); }} />
+        {canChoosePartySize ? <>
+          <Heading theme={theme} title={nocturno ? "¿Cuántos comensales?" : "¿Dónde querés reservar?"} text={nocturno && profile.branches.length <= 1 ? "Elegí la cantidad de personas." : "Elegí la sede y la cantidad de personas."} />
+          {!nocturno || profile.branches.length > 1 ? <div className="grid gap-3">{profile.branches.map((item) => {
+            const active = branch === item.slug;
+            return <button type="button" key={item.slug} aria-pressed={nocturno ? active : undefined} onClick={() => { setBranch(item.slug); resetDate(); }} style={selectedStyle(active)} className={cn(theme.option, active ? cn(theme.optionActive, theme.optionActiveText) : theme.optionIdle)}>{item.name}</button>;
+          })}</div> : null}
+          <GuestCounter theme={theme} value={partySize} min={profile.minPartySize} max={onlineLimit} onChange={(value) => { setPartySize(value); resetDate(); }} />
+        </> : <Notice theme={theme} title="Reservas online no disponibles" text="Contactá al restaurante para coordinar tu reserva." />}
         {whatsappCard}
       </section> : null}
 
@@ -497,7 +510,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
 
       {step === 1 && profile.publicInfo && Object.values(profile.publicInfo).some(Boolean) ? <div className={`mt-5 flex flex-wrap gap-2 text-xs font-bold ${theme.muted}`}>{profile.publicInfo.menuUrl ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={profile.publicInfo.menuUrl} target="_blank" rel="noreferrer"><FaUtensils className="h-3.5 w-3.5" />Ver carta</a> : null}{profile.publicInfo.mapsUrl ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={profile.publicInfo.mapsUrl} target="_blank" rel="noreferrer"><FaMapMarkerAlt className="h-3.5 w-3.5" />Cómo llegar</a> : null}{profile.publicInfo.instagramUrl ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={profile.publicInfo.instagramUrl} target="_blank" rel="noreferrer"><FaInstagram className="h-3.5 w-3.5" />Instagram</a> : null}{profile.publicInfo.phone ? <a className={cn(theme.chip, "inline-flex items-center gap-1.5")} href={`tel:${profile.publicInfo.phone}`}><FaPhoneAlt className="h-3.5 w-3.5" />Llamar</a> : null}</div> : null}
 
-      {step < 5 ? <footer className="mt-8 flex gap-3">
+      {step < 5 && (step !== 1 || canChoosePartySize) ? <footer className="mt-8 flex gap-3">
         {step > 1 ? <button type="button" onClick={goBack} className={theme.ghost} aria-label="Atrás"><ArrowLeft className="h-4 w-4" /></button> : null}
         {!(step === 2 && whatsappOnly) ? <button type="button" disabled={loading || slotsLoading || validating || dateBlocked || (nocturno && step === 3 && !time)} onClick={() => void continueBooking()} style={primaryStyle} className={theme.primary}>
           {validating ? "Verificando..." : step === 4 ? "Confirmar reserva" : continueLabel}<ChevronRight className={cn("h-4 w-4", nocturno && "shrink-0")} />
