@@ -345,7 +345,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const primaryStyle = { backgroundColor: accent, ...(theme.autoContrast ? { color: accentText } : {}) };
   const themeVariables = nocturno ? { "--booking-accent": accent, "--booking-accent-text": accentText } as CSSProperties : undefined;
   const onlineLimit = profile?.maxPartySize ?? 15;
-  const whatsappCardTitle = `¿Mesa para más de ${onlineLimit} personas?`;
+  const whatsappCardTitle = `¿Mesa para más de ${nocturno ? 10 : onlineLimit} personas?`;
   const whatsappCardHint = "Escribinos y organizamos tu reserva por WhatsApp";
   const whatsappCard = whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer" className={theme.whatsapp}><span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]", nocturno ? "text-[#143320]" : "text-white")}><FaWhatsapp className="h-5 w-5" /></span><span className="text-left leading-tight"><span className="block text-sm font-extrabold">{whatsappCardTitle}</span><span className={theme.whatsappHint}>{whatsappCardHint}</span></span><ChevronRight className={cn("ml-auto h-5 w-5 transition-transform group-hover:translate-x-1", nocturno && "shrink-0")} /></a> : null;
   const continueLabel = nocturno ? [
