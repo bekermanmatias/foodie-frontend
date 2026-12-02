@@ -63,7 +63,21 @@ export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "publ
  const addException = (branchId: string) => setConfig(c => c ? { ...c, exceptions: [...c.exceptions, { branchId, serviceDate: "", type: "closed", windows: [] }] } : c);
  const updateException = (index: number, patch: Partial<Exception>) => setConfig(c => c ? { ...c, exceptions: c.exceptions.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) } : c);
  const removeException = (index: number) => setConfig(c => c ? { ...c, exceptions: c.exceptions.filter((_, itemIndex) => itemIndex !== index) } : c);
- const saveSpecial = async () => { if (!specialDirty) return; if (!special.serviceDate || special.rows.length < 2) throw new Error("Configurá al menos dos servicios para esta fecha."); const r = await fetch(`${API_URL}/restaurant/online-booking/special-services`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ branchId: special.branchId, serviceDate: special.serviceDate, services: special.rows }) }); if (!r.ok) throw new Error((await r.json().catch(() => null))?.message || "No se pudieron guardar los servicios especiales."); const rows = await r.json() as SpecialService[]; setSpecial(x => ({ ...x, rows, savedRows: rows })); };
+ const saveSpecial = async () => {
+   if (!specialDirty) return;
+   if (!special.serviceDate || !special.rows.length) throw new Error("Configurá al menos un servicio para esta fecha.");
+   const response = await fetch(`${API_URL}/restaurant/online-booking/special-services`, {
+     method: "PUT",
+     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+     body: JSON.stringify({ branchId: special.branchId, serviceDate: special.serviceDate, services: special.rows })
+   });
+   if (!response.ok) {
+     const body = await response.json().catch(() => null);
+     throw new Error(typeof body?.message === "string" ? body.message : "No se pudieron guardar los servicios especiales.");
+   }
+   const rows = await response.json() as SpecialService[];
+   setSpecial(current => ({ ...current, rows, savedRows: rows }));
+ };
  const save = async () => { if (!config) return; setSaving(true); setSaved(false); setError(""); try { await saveSpecial(); const r = await fetch(`${API_URL}/restaurant/online-booking`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...config.settings, branchDurations: config.restaurant.branches.map(x => ({ branchId: x.id, durationMinutes: x.onlineBookingDurationMinutes })), bookingWindows: config.bookingWindows, exceptions: config.exceptions }) }); if (!r.ok) { const body = await r.json().catch(() => null); throw new Error(typeof body?.message === "string" ? body.message : "No se pudo guardar"); } setConfig(await r.json()); setSaved(true); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar"); } finally { setSaving(false); } };
  const select = (next: Pick<Draft, "branchId" | "serviceDate">) => { if (next.branchId === special.branchId && next.serviceDate === special.serviceDate) return; if (specialDirty) setPending(next); else setSpecial(x => ({ ...x, ...next })); };
  const continueAfterSave = async () => { if (!pending) return; setSaving(true); try { await saveSpecial(); setSpecial(x => ({ ...x, ...pending })); setPending(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudieron guardar los servicios especiales."); } finally { setSaving(false); } };
@@ -168,4 +182,35 @@ function PublicBranding({ config, update, uploadLogo, busy }: { config: Config; 
 }
 function Rules({ settings, update }: { settings: Settings; update: (key: keyof Settings, value: string | boolean | number | null) => void }) { return <section className="rounded-[26px] border border-brand-line bg-white p-5"><h2 className="font-extrabold">Reglas generales</h2><div className="mt-5 grid gap-4 md:grid-cols-2"><Field label="Anticipación mínima (minutos)"><input type="number" value={settings.minAdvanceMinutes} onChange={e => update("minAdvanceMinutes", Number(e.target.value))} className="foodie-input" /></Field><Field label="Anticipación máxima (días)"><input type="number" value={settings.maxAdvanceDays} onChange={e => update("maxAdvanceDays", Number(e.target.value))} className="foodie-input" /></Field></div></section>; }
 function Schedules({ branches, windows, update }: { branches: Config["restaurant"]["branches"]; windows: Window[]; update: (branchId: string, weekday: number, service: Window["service"], key: keyof Window, value: string | boolean | number) => void }) { return <section className="rounded-[26px] border border-brand-line bg-white p-5"><h2 className="font-extrabold">Horarios por sede</h2>{branches.map(branch => <div key={branch.id} className="mt-6">{days.map((day, weekday) => <div key={day} className="border-t py-3"><b>{day}</b>{services.map(service => { const row = windows.find(x => x.branchId === branch.id && x.weekday === weekday && x.service === service.key)!; return <div key={service.key} className="mt-2 grid grid-cols-4 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={row.isEnabled} onChange={e => update(branch.id, weekday, service.key, "isEnabled", e.target.checked)} />{service.label}</label><input type="time" value={row.startTime} onChange={e => update(branch.id, weekday, service.key, "startTime", e.target.value)} className="foodie-input py-2" /><input type="time" value={row.endTime} onChange={e => update(branch.id, weekday, service.key, "endTime", e.target.value)} className="foodie-input py-2" /><input type="number" min="5" value={row.intervalMin} onChange={e => update(branch.id, weekday, service.key, "intervalMin", Number(e.target.value))} className="foodie-input py-2" /></div>; })}</div>)}</div>)}</section>; }
-function Exceptions({ branches, values, add, update, remove }: { branches: Config["restaurant"]["branches"]; values: Exception[]; add: (branchId: string) => void; update: (index: number, patch: Partial<Exception>) => void; remove: (index: number) => void }) { return <section className="rounded-[26px] border border-brand-line bg-white p-5"><div className="flex justify-between gap-4"><div><h2 className="font-extrabold">Excepciones de calendario</h2><p className="text-sm text-neutral-500">Marcá los cierres o cambios de horario por fecha.</p></div>{branches.map(branch => <button key={branch.id} onClick={() => add(branch.id)} className="rounded-full border border-brand-orange px-4 py-2 font-bold text-brand-orange">Agregar fecha · {branch.name}</button>)}</div><div className="mt-5 space-y-3">{values.map((item, index) => <div key={`${item.branchId}-${index}`} className="grid gap-3 rounded-2xl border p-4 md:grid-cols-[1fr_1fr_1fr_auto]"><select value={item.branchId} onChange={e => update(index, { branchId: e.target.value })} className="foodie-input">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><input type="date" value={item.serviceDate} onChange={e => update(index, { serviceDate: e.target.value })} className="foodie-input" /><select value={item.type} onChange={e => update(index, { type: e.target.value, windows: e.target.value === "custom_hours" ? item.windows : [] })} className="foodie-input"><option value="closed">Cerrado todo el día</option><option value="custom_hours">Horario especial</option><option value="whatsapp_only">Día especial · Solo WhatsApp</option></select><button onClick={() => remove(index)} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-600">Eliminar</button></div>)}</div></section>; }
+function Exceptions({ branches, values, add, update, remove }: { branches: Config["restaurant"]["branches"]; values: Exception[]; add: (branchId: string) => void; update: (index: number, patch: Partial<Exception>) => void; remove: (index: number) => void }) {
+  return <section className="rounded-[26px] border border-brand-line bg-white p-5">
+    <div className="flex justify-between gap-4">
+      <div>
+        <h2 className="font-extrabold">Excepciones de calendario</h2>
+        <p className="text-sm text-neutral-500">Marcá los cierres o cambios de horario por fecha.</p>
+      </div>
+      {branches.map(branch => <button key={branch.id} onClick={() => add(branch.id)} className="rounded-full border border-brand-orange px-4 py-2 font-bold text-brand-orange">Agregar fecha · {branch.name}</button>)}
+    </div>
+    <div className="mt-5 space-y-3">
+      {values.map((item, index) => <div key={`${item.branchId}-${index}`} className="grid gap-3 rounded-2xl border p-4 md:grid-cols-[1fr_1fr_1fr_auto]">
+        <select value={item.branchId} onChange={e => update(index, { branchId: e.target.value })} className="foodie-input">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>
+        <input type="date" value={item.serviceDate} onChange={e => update(index, { serviceDate: e.target.value })} className="foodie-input" />
+        <select value={item.type} onChange={e => update(index, { type: e.target.value, windows: e.target.value === "custom_hours" ? item.windows : [] })} className="foodie-input">
+          <option value="closed">Cerrado todo el día</option>
+          <option value="custom_hours">Horario especial</option>
+          <option value="whatsapp_only">Día especial · Solo WhatsApp</option>
+        </select>
+        <button onClick={() => remove(index)} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-600">Eliminar</button>
+        {item.type === "custom_hours" ? (
+          item.windows?.length ? (
+            <button type="button" onClick={() => update(index, { windows: [] })} className="justify-self-start text-sm font-semibold text-brand-orange md:col-span-4">
+              Ofrecer solo los servicios especiales en el portal
+            </button>
+          ) : (
+            <p className="text-sm text-neutral-500 md:col-span-4">El portal ofrece solo las entradas de los servicios especiales de esta sede y fecha.</p>
+          )
+        ) : null}
+      </div>)}
+    </div>
+  </section>;
+}
