@@ -21,7 +21,8 @@ const publicThemes: Array<{ key: PublicThemeKey; label: string; description: str
 ];
 const accentPresets = ["#FF5A00", "#7B2D26", "#C9A227", "#1F6F5C", "#1D4ED8", "#111827"];
 type Window = { branchId: string; weekday: number; service: "lunch" | "dinner"; isEnabled: boolean; startTime: string; endTime: string; intervalMin: number };
-type ExceptionWindow = Omit<Window, "branchId" | "weekday" | "isEnabled">; type Exception = { branchId: string; serviceDate: string; type: string; windows: ExceptionWindow[] };
+type ExceptionWindow = Omit<Window, "branchId" | "weekday" | "isEnabled">;
+type Exception = { branchId: string; serviceDate: string; type: string; windows: ExceptionWindow[]; publicSpecialServicesOnly?: boolean | null };
 type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; publicLogoPath?: string | null; publicLogoSize?: BookingLogoAppearance["size"]; publicLogoBackground?: BookingLogoAppearance["background"]; publicLogoContrast?: BookingLogoAppearance["contrast"]; publicDisplayName?: string | null; showPublicName?: boolean; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
 type Config = { restaurant: { slug: string; name: string; branches: { id: string; name: string; onlineBookingDurationMinutes: number }[] }; settings: Settings; bookingWindows: Window[]; exceptions: Exception[] };
 type UpdateSettings = (key: keyof Settings, value: string | boolean | number | null) => void;
@@ -236,20 +237,22 @@ function Exceptions({ branches, values, add, update, remove }: { branches: Confi
       {values.map((item, index) => <div key={`${item.branchId}-${index}`} className="grid gap-3 rounded-2xl border p-4 md:grid-cols-[1fr_1fr_1fr_auto]">
         <select value={item.branchId} onChange={e => update(index, { branchId: e.target.value })} className="foodie-input">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>
         <input type="date" value={item.serviceDate} onChange={e => update(index, { serviceDate: e.target.value })} className="foodie-input" />
-        <select value={item.type} onChange={e => update(index, { type: e.target.value, windows: e.target.value === "custom_hours" ? item.windows : [] })} className="foodie-input">
+        <select value={item.type} onChange={e => update(index, { type: e.target.value, ...(e.target.value === "custom_hours" ? {} : { windows: [], publicSpecialServicesOnly: null }) })} className="foodie-input">
           <option value="closed">Cerrado todo el día</option>
           <option value="custom_hours">Horario especial</option>
           <option value="whatsapp_only">Día especial · Solo WhatsApp</option>
         </select>
         <button onClick={() => remove(index)} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-600">Eliminar</button>
         {item.type === "custom_hours" ? (
-          item.windows?.length ? (
-            <button type="button" onClick={() => update(index, { windows: [] })} className="justify-self-start text-sm font-semibold text-brand-orange md:col-span-4">
-              Ofrecer solo los servicios especiales en el portal
-            </button>
-          ) : (
-            <p className="text-sm text-neutral-500 md:col-span-4">El portal ofrece solo las entradas de los servicios especiales de esta sede y fecha.</p>
-          )
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium text-brand-ink md:col-span-4">
+            <input
+              type="checkbox"
+              checked={item.publicSpecialServicesOnly ?? !item.windows?.length}
+              onChange={e => update(index, { publicSpecialServicesOnly: e.target.checked })}
+              className="h-4 w-4 shrink-0 accent-brand-orange"
+            />
+            Ofrecer solo los servicios especiales en el portal
+          </label>
         ) : null}
       </div>)}
     </div>
