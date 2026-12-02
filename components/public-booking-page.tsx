@@ -76,7 +76,7 @@ type BookingTheme = {
 const THEMES: Record<PublicThemeKey, BookingTheme> = {
   classic: {
     key: "classic", label: "Actual", defaultAccent: "#FF5A00",
-    page: "flex min-h-screen items-center justify-center bg-brand-ink p-3 sm:p-10",
+    page: "flex min-h-screen items-center justify-center bg-brand-ink",
     overlay: "linear-gradient(rgba(0,0,0,.38),rgba(0,0,0,.38))",
     card: "w-full max-w-2xl rounded-[34px] border border-white/60 bg-white/90 shadow-[0_28px_80px_rgba(0,0,0,.32)] backdrop-blur-md sm:min-h-[600px]",
     watermark: false, logo: "mx-auto h-20 w-auto pt-7 object-contain", ornament: false,
@@ -118,7 +118,7 @@ const THEMES: Record<PublicThemeKey, BookingTheme> = {
   },
   campo: {
     key: "campo", label: "Campo", defaultAccent: "#7B2D26",
-    page: "relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F3EEE6] p-3 sm:p-10",
+    page: "relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F3EEE6]",
     overlay: "linear-gradient(rgba(243,238,230,.82),rgba(243,238,230,.9))",
     card: "booking-paper relative z-10 w-full max-w-2xl rounded-[6px] border border-[#D8C9B4] bg-[#FBF8F2] shadow-[0_24px_60px_rgba(90,64,38,.16)] sm:min-h-[600px]",
     watermark: false, logo: "mx-auto h-20 w-auto pt-8 object-contain", ornament: true,
@@ -160,7 +160,7 @@ const THEMES: Record<PublicThemeKey, BookingTheme> = {
   },
   bistro: {
     key: "bistro", label: "Bistró", defaultAccent: "#C9A227",
-    page: "relative flex min-h-screen items-center justify-center overflow-hidden bg-[#141210] p-3 sm:p-10",
+    page: "relative flex min-h-screen items-center justify-center overflow-hidden bg-[#141210]",
     overlay: "linear-gradient(rgba(20,18,16,.72),rgba(20,18,16,.86))",
     card: "relative z-10 w-full max-w-2xl rounded-[4px] border border-[#3A332A] bg-[#1E1B18] shadow-[0_30px_80px_rgba(0,0,0,.55)] sm:min-h-[600px]",
     watermark: false, logo: "mx-auto h-20 w-auto pt-8 object-contain", ornament: true,
@@ -202,7 +202,7 @@ const THEMES: Record<PublicThemeKey, BookingTheme> = {
   },
   nocturno: {
     key: "nocturno", label: FOODIE_THEME_LABEL, defaultAccent: NOCTURNO_PALETTE.accent,
-    page: "flex min-h-svh items-start justify-center bg-[#11100E] px-3 pb-6 pt-[clamp(1.25rem,8svh,4.5rem)] sm:items-center sm:p-10",
+    page: "booking-viewport--foodie flex min-h-svh items-start justify-center bg-[#11100E] sm:items-center",
     overlay: "linear-gradient(rgba(12,11,12,.68),rgba(12,11,12,.73))",
     card: "w-full max-w-[640px] rounded-3xl bg-[var(--booking-surface)] text-white shadow-[0_24px_80px_rgba(0,0,0,.42)] sm:rounded-[28px] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#9ED7FF]",
     watermark: false, logo: "mx-auto h-16 max-w-[70%] pt-5 object-contain", ornament: false,
@@ -727,7 +727,7 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, qui
 
 function PublicFrame({ children, theme, themeStyle, cover, logo, name }: { children: React.ReactNode; theme: BookingTheme; themeStyle?: CSSProperties; cover?: string | null; logo?: string | null; name?: string }) {
   const watermarkColor = theme.key === "bistro" ? "text-[#F4EFE6]/5" : "text-[#3A2E24]/5";
-  return <main className={theme.page} style={{ ...themeStyle, backgroundImage: cover ? `${theme.overlay}, url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+  return <main className={cn("booking-viewport", theme.page)} style={{ ...themeStyle, backgroundImage: cover ? `${theme.overlay}, url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
     {theme.watermark && name ? <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-hidden">{["-", "0", "+"].map((key) => <span key={key} className={cn("whitespace-nowrap font-display text-[16vw] font-semibold uppercase leading-none tracking-[.1em] sm:text-[120px]", watermarkColor)}>{name}</span>)}</div> : null}
     <div className={theme.card}>{logo ? <img src={logo} alt={name || "Restaurante"} className={theme.logo} /> : null}{children}</div>
   </main>;

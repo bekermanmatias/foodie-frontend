@@ -45,6 +45,34 @@ body {
 }
 
 /* Portal público de reservas: recursos de las variantes visuales (temas). */
+html:has(.booking-viewport),
+body:has(.booking-viewport) {
+  background: #11100e;
+}
+
+.booking-viewport {
+  --booking-padding: 0.75rem;
+  padding: var(--booking-padding);
+  padding-top: max(var(--booking-padding-top, var(--booking-padding)), env(safe-area-inset-top, 0px));
+  padding-right: max(var(--booking-padding), env(safe-area-inset-right, 0px));
+  padding-bottom: max(var(--booking-padding-bottom, var(--booking-padding)), env(safe-area-inset-bottom, 0px));
+  padding-left: max(var(--booking-padding), env(safe-area-inset-left, 0px));
+}
+
+@media (max-width: 639px) {
+  .booking-viewport--foodie {
+    --booking-padding-top: clamp(1.25rem, 8svh, 4.5rem);
+    --booking-padding-bottom: 1.5rem;
+    min-height: 100dvh;
+  }
+}
+
+@media (min-width: 640px) {
+  .booking-viewport {
+    --booking-padding: 2.5rem;
+  }
+}
+
 .booking-ribbon {
   clip-path: polygon(3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%, 0 50%);
 }
