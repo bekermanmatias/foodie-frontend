@@ -727,7 +727,19 @@ function NocturnoCalendar({ theme, restaurantSlug, branch, partySize, value, qui
 
 function PublicFrame({ children, theme, themeStyle, cover, logo, name }: { children: React.ReactNode; theme: BookingTheme; themeStyle?: CSSProperties; cover?: string | null; logo?: string | null; name?: string }) {
   const watermarkColor = theme.key === "bistro" ? "text-[#F4EFE6]/5" : "text-[#3A2E24]/5";
-  return <main className={cn("booking-viewport", theme.page)} style={{ ...themeStyle, backgroundImage: cover ? `${theme.overlay}, url(${cover})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+  const coverImage = cover ? `${theme.overlay}, url(${JSON.stringify(cover)})` : undefined;
+
+  useLayoutEffect(() => {
+    if (theme.key !== "nocturno" || !coverImage || !CSS.supports("-webkit-touch-callout", "none")) return;
+    // iOS WebKit can paint the document canvas into space reserved for its bars.
+    const root = document.documentElement;
+    root.style.setProperty("--booking-ios-cover", coverImage);
+    return () => {
+      root.style.removeProperty("--booking-ios-cover");
+    };
+  }, [coverImage, theme.key]);
+
+  return <main className={cn("booking-viewport", theme.page)} style={{ ...themeStyle, "--booking-cover": coverImage } as CSSProperties}>
     {theme.watermark && name ? <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-hidden">{["-", "0", "+"].map((key) => <span key={key} className={cn("whitespace-nowrap font-display text-[16vw] font-semibold uppercase leading-none tracking-[.1em] sm:text-[120px]", watermarkColor)}>{name}</span>)}</div> : null}
     <div className={theme.card}>{logo ? <img src={logo} alt={name || "Restaurante"} className={theme.logo} /> : null}{children}</div>
   </main>;

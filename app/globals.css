@@ -52,11 +52,29 @@ body:has(.booking-viewport) {
 
 .booking-viewport {
   --booking-padding: 0.75rem;
+  background-image: var(--booking-cover, none);
+  background-size: cover;
+  background-position: center;
   padding: var(--booking-padding);
   padding-top: max(var(--booking-padding-top, var(--booking-padding)), env(safe-area-inset-top, 0px));
   padding-right: max(var(--booking-padding), env(safe-area-inset-right, 0px));
   padding-bottom: max(var(--booking-padding-bottom, var(--booking-padding)), env(safe-area-inset-bottom, 0px));
   padding-left: max(var(--booking-padding), env(safe-area-inset-left, 0px));
+}
+
+@supports (-webkit-touch-callout: none) {
+  html:has(.booking-viewport--foodie) {
+    background-image: var(--booking-ios-cover, none);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  body:has(.booking-viewport--foodie),
+  .booking-viewport--foodie {
+    background-color: transparent;
+    background-image: none;
+  }
 }
 
 @media (max-width: 639px) {
