@@ -94,6 +94,7 @@ export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "publ
  const saveSpecial = async () => {
    if (!specialDirty) return;
    if (!special.serviceDate || !special.rows.length) throw new Error("Configurá al menos un servicio para esta fecha.");
+   if (special.rows.some(row => row.lastArrivalTime === "")) throw new Error("Indicá la última llegada para los servicios con franja horaria.");
    const response = await fetch(`${API_URL}/restaurant/online-booking/special-services`, {
      method: "PUT",
      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },

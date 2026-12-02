@@ -146,8 +146,8 @@ export function ReservasPage() {
   const canCreateEvents = ["restaurant_owner", "restaurant_manager", "events"].includes(currentUser?.role || "");
   const eventAllocatedCovers = reservationForm.eventRooms.reduce((total, room) => total + (Number(room.allocatedCovers) || 0), 0);
   const eventTotalCovers = Number(reservationForm.partySize) || 0;
-  const eventService = specialServices.find((service) => service.startTime === reservationForm.serviceTime);
-  const eventTurn = Number(reservationForm.serviceTime.slice(0, 2)) < 17 ? "mediodia" : "noche";
+  const eventService = specialServices.find((service) => reservationForm.serviceTime >= service.startTime && reservationForm.serviceTime <= (service.lastArrivalTime ?? service.startTime));
+  const eventTurn = Number((eventService?.startTime ?? reservationForm.serviceTime).slice(0, 2)) < 17 ? "mediodia" : "noche";
   const eventRoomConflicts = reservations.filter((reservation) =>
     ["pending", "confirmed", "seated"].includes(reservation.status) &&
     eventTurn === selectedTurn &&

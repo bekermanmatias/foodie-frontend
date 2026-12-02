@@ -402,6 +402,7 @@ export type SpecialService = {
   label: string;
   startTime: string;
   endTime: string;
+  lastArrivalTime?: string | null;
   intervalMin: number;
   durationMinutes: number;
   turnoverMinutes: number;

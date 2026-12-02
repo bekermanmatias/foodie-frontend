@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { dateOnly, formatArgentinaDate } from "../lib/argentina-date";
 import type { SpecialService } from "../lib/types";
 
-export type SpecialServiceDraft = Pick<SpecialService, "label" | "startTime" | "endTime"> & Partial<Pick<SpecialService, "id">>;
+export type SpecialServiceDraft = Pick<SpecialService, "label" | "startTime" | "endTime" | "lastArrivalTime"> & Partial<Pick<SpecialService, "id">>;
 type Props = {
   branches: { id: string; name: string }[];
   branchId: string;
@@ -44,7 +44,7 @@ export function SpecialServicesEditor({ branches, branchId, serviceDate, rows, a
   return <section className="rounded-[26px] border border-brand-orange/40 bg-[#FFF9F5] p-5 shadow-[0_10px_30px_rgba(181,82,33,0.05)]">
     <div className="max-w-3xl">
       <h2 className="font-extrabold text-brand-ink">Servicios especiales por fecha</h2>
-      <p className="mt-1 text-sm leading-6 text-neutral-600">Configurá uno o más servicios para una fecha puntual. Cada reserva ocupa la mesa durante toda la franja.</p>
+      <p className="mt-1 text-sm leading-6 text-neutral-600">Configurá la llegada y el cierre de cada servicio. Las mesas quedan reservadas desde la llegada hasta el cierre.</p>
     </div>
 
     <fieldset disabled={saving} className="min-w-0">
@@ -68,10 +68,27 @@ export function SpecialServicesEditor({ branches, branchId, serviceDate, rows, a
               <Trash2 className="h-3.5 w-3.5" />Quitar
             </button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <label className="mb-3 flex w-fit cursor-pointer items-center gap-2 text-sm font-medium text-brand-ink">
+            <input
+              type="checkbox"
+              checked={row.lastArrivalTime != null}
+              onChange={(event) => update(index, { lastArrivalTime: event.target.checked ? "" : null })}
+              className="h-4 w-4 shrink-0 accent-brand-orange"
+            />
+            Permitir llegadas en una franja
+          </label>
+          <div className={`grid gap-3 ${row.lastArrivalTime != null ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
             <ServiceField label="Nombre"><input value={row.label} onChange={(event) => update(index, { label: event.target.value })} className="foodie-input py-2.5" /></ServiceField>
-            <ServiceField label="Desde"><input type="time" value={row.startTime} onChange={(event) => update(index, { startTime: event.target.value })} className="foodie-input py-2.5" /></ServiceField>
-            <ServiceField label="Hasta">
+            <ServiceField label={row.lastArrivalTime != null ? "Primera llegada" : "Llegada"}>
+              <input type="time" value={row.startTime} onChange={(event) => update(index, { startTime: event.target.value })} className="foodie-input py-2.5" />
+            </ServiceField>
+            {row.lastArrivalTime != null ? (
+              <ServiceField label="Última llegada">
+                <input type="time" min={row.startTime} step={900} value={row.lastArrivalTime} onChange={(event) => update(index, { lastArrivalTime: event.target.value })} className="foodie-input py-2.5" />
+                <span className="block text-xs font-normal text-neutral-500">Llegadas cada 15 minutos</span>
+              </ServiceField>
+            ) : null}
+            <ServiceField label="Cierre">
               <input type="time" value={row.endTime} onChange={(event) => update(index, { endTime: event.target.value })} className="foodie-input py-2.5" />
               {row.endTime < row.startTime ? <span className="block text-xs font-normal text-neutral-500">Del día siguiente</span> : null}
             </ServiceField>
@@ -98,11 +115,13 @@ export function SpecialServicesEditor({ branches, branchId, serviceDate, rows, a
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <time dateTime={date} className="font-bold text-brand-ink">{label}</time>
                 {selected ? <span className="text-xs font-semibold text-neutral-600">En edición</span> : (
-                  <button type="button" aria-label={`Editar ${label}`} onClick={() => onDateChange(date)} className="rounded-full border border-brand-orange px-3 py-1 text-xs font-bold text-brand-orange disabled:opacity-60">Editar fecha</button>
+                  <button type="button" aria-label={`Modificar horario del ${label}`} onClick={() => onDateChange(date)} className="rounded-full border border-brand-orange px-3 py-1 text-xs font-bold text-brand-orange disabled:opacity-60">Modificar horario</button>
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                {groups[date].map((row) => <span key={row.id} className="rounded-full bg-[#FFF1E8] px-3 py-1 text-sm">{row.label} · {row.startTime}–{row.endTime}</span>)}
+                {groups[date].map((row) => <span key={row.id} className="rounded-full bg-[#FFF1E8] px-3 py-1 text-sm">
+                  {row.label} · {row.lastArrivalTime ? `Llegadas ${row.startTime}–${row.lastArrivalTime} · Cierre ${row.endTime}` : `${row.startTime}–${row.endTime}`}
+                </span>)}
               </div>
             </li>;
           })}
