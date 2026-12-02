@@ -13,6 +13,12 @@ export function formatArgentinaDate(value: string | Date | null | undefined) {
   return `${day}/${month}/${year}`;
 }
 
+export function nextCalendarDate(date: string) {
+  const next = new Date(`${date}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 export function argentinaToday() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ARGENTINA_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value || "";

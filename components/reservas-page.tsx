@@ -54,7 +54,7 @@ function reservationStatusLabel(status: string) {
 
 function reservationScheduleLabel(reservation: Reservation) {
   const duration = reservation.durationMinutes ? ` · ${reservation.durationMinutes} min` : "";
-  return `${reservation.specialService?.label ? `${reservation.specialService.label} · ` : ""}${reservation.serviceTime}${duration}`;
+  return `${reservation.specialService?.label ? `${reservation.specialService.label} · ` : ""}${reservation.serviceTime}${reservation.arrivesNextDay ? " del día siguiente" : ""}${duration}`;
 }
 
 function reservationRoomsLabel(reservation: Reservation) {
@@ -146,7 +146,11 @@ export function ReservasPage() {
   const canCreateEvents = ["restaurant_owner", "restaurant_manager", "events"].includes(currentUser?.role || "");
   const eventAllocatedCovers = reservationForm.eventRooms.reduce((total, room) => total + (Number(room.allocatedCovers) || 0), 0);
   const eventTotalCovers = Number(reservationForm.partySize) || 0;
-  const eventService = specialServices.find((service) => reservationForm.serviceTime >= service.startTime && reservationForm.serviceTime <= (service.lastArrivalTime ?? service.startTime));
+  const eventService = specialServices.find((service) => {
+    const time = reservationForm.serviceTime;
+    const last = service.lastArrivalTime ?? service.startTime;
+    return last < service.startTime ? time >= service.startTime || time <= last : time >= service.startTime && time <= last;
+  });
   const eventTurn = Number((eventService?.startTime ?? reservationForm.serviceTime).slice(0, 2)) < 17 ? "mediodia" : "noche";
   const eventRoomConflicts = reservations.filter((reservation) =>
     ["pending", "confirmed", "seated"].includes(reservation.status) &&
@@ -606,7 +610,7 @@ export function ReservasPage() {
               {sortedReservations.map((reservation) => (
                 <article key={reservation.id} className="px-5 py-5">
                   <div className="flex items-start gap-3">
-                    <time className="shrink-0 rounded-xl bg-[#FFF4ED] px-2.5 py-2 text-sm font-extrabold text-brand-orange">{reservation.serviceTime}</time>
+                    <time className="shrink-0 rounded-xl bg-[#FFF4ED] px-2.5 py-2 text-sm font-extrabold text-brand-orange">{reservation.serviceTime}{reservation.arrivesNextDay ? " (+1 día)" : ""}</time>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <p className="truncate text-base font-semibold text-brand-ink">{reservation.fullName}</p>

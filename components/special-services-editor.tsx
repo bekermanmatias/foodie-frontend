@@ -84,7 +84,10 @@ export function SpecialServicesEditor({ branches, branchId, serviceDate, rows, a
             </ServiceField>
             {row.lastArrivalTime != null ? (
               <ServiceField label="Última llegada">
-                <input type="time" min={row.startTime} step={900} value={row.lastArrivalTime} onChange={(event) => update(index, { lastArrivalTime: event.target.value })} className="foodie-input py-2.5" />
+                <input type="time" value={row.lastArrivalTime} onChange={(event) => update(index, { lastArrivalTime: event.target.value })} className="foodie-input py-2.5" />
+                {row.lastArrivalTime && row.endTime < row.startTime && row.lastArrivalTime < row.startTime
+                  ? <span className="block text-xs font-normal text-neutral-500">Del día siguiente</span>
+                  : null}
                 <span className="block text-xs font-normal text-neutral-500">Llegadas cada 15 minutos</span>
               </ServiceField>
             ) : null}

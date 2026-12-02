@@ -269,6 +269,7 @@ export type Reservation = {
   durationMinutes?: number;
   turnoverMinutes?: number;
   specialService?: { id: string; label: string } | null;
+  arrivesNextDay?: boolean;
   preferredZone?: string | null;
   notes?: string | null;
   branch?: { id: string; name: string };
