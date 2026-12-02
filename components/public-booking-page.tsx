@@ -16,7 +16,7 @@ const NOCTURNO_MAX_PARTY_SIZE = 10;
 
 type SpecialLunchNotice = { date: string; title: string; introduction: string; benefits: string; conditions: string[]; whatsappMessage: string };
 type Profile = { specialLunchNotice?: SpecialLunchNotice | null; name: string; logoUrl?: string | null; portalBranding?: { logoPath: string | null; displayName: string | null; logoAppearance?: BookingLogoAppearance }; coverImageUrl?: string | null; whatsappPhone?: string | null; bookingWhatsappPhone?: string | null; accentColor: string; publicTheme?: PublicThemeKey | null; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; commentsEnabled?: boolean; publicInfo?: { phone?: string | null; menuUrl?: string | null; instagramUrl?: string | null; mapsUrl?: string | null }; supportedFeatures: string[]; branches: Array<{ slug: string; name: string }> };
-type Slot = { time: string; departureTime?: string; arrivesNextDay?: boolean };
+type Slot = { time: string; departureTime?: string; arrivesNextDay?: boolean; hasArrivalWindow?: boolean };
 type CalendarDateStatus = "unavailable" | "available" | "whatsapp-only";
 
 type BookingTheme = {
@@ -350,9 +350,12 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
   const detailsSummary = nocturno
     ? `${branchName}, ${formatArgentinaDate(selectedArrivalDate)} a las ${time}, ${partyLabel}`
     : `${branchName} \u00b7 ${selectedArrivalDate} \u00b7 ${time} \u00b7 ${partySize} personas`;
-  const specialSlot = selectedSlot ?? slots.find((slot) => slot.departureTime);
-  const departureDateLabel = date && specialSlot?.departureTime &&
-    (specialSlot.arrivesNextDay || specialSlot.departureTime < specialSlot.time)
+  const departureNoticeSlot = time || slots.some((slot) => slot.hasArrivalWindow)
+    ? selectedSlot
+    : slots.find((slot) => slot.departureTime);
+  const showDepartureNotice = departureNoticeSlot?.departureTime && !departureNoticeSlot.hasArrivalWindow;
+  const departureDateLabel = date && departureNoticeSlot?.departureTime &&
+    (departureNoticeSlot.arrivesNextDay || departureNoticeSlot.departureTime < departureNoticeSlot.time)
     ? ` del ${formatArgentinaDate(nextCalendarDate(date))}`
     : "";
   const goBack = () => { setError(""); if (nocturno) setSlotsLoading(false); setStep((current) => current - 1); };
@@ -507,7 +510,7 @@ export function PublicBookingPage({ restaurantSlug }: { restaurantSlug: string }
         </details>
       </aside> : null}
 
-      {step === 3 ? <section className={nocturno ? "space-y-4 sm:space-y-6" : "space-y-6"}><Heading theme={theme} title={specialLunchNotice ? "Elegí un horario para cenar" : "Elegí un horario"} text={slotSummary} />{slotsLoading ? <Loading accent={accent} /> : slots.length ? <><div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{slots.map((slot) => { const active = time === slot.time; return <button type="button" key={slot.time} aria-pressed={nocturno ? active : undefined} onClick={() => setTime(slot.time)} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.slot, active ? cn(theme.slotActive, theme.slotActiveText) : theme.slotIdle)}>{slot.time}{slot.arrivesNextDay ? <span className="block text-[10px] font-medium">Día siguiente</span> : null}</button>; })}</div>{specialSlot?.departureTime ? <p className={cn("text-xs leading-relaxed", theme.muted)}>Para la reserva de las {specialSlot.time}, la mesa debe desocuparse a las {specialSlot.departureTime}{departureDateLabel}.</p> : null}</> : <div className="space-y-4"><Notice theme={theme} title="Sin horarios" text={specialLunchNotice ? "No encontramos horarios disponibles para la cena. Para el almuerzo especial, contactanos por WhatsApp desde el aviso." : "No encontramos horarios para esta fecha. Probá con otro día."} />{whatsappCard}</div>}</section> : null}
+      {step === 3 ? <section className={nocturno ? "space-y-4 sm:space-y-6" : "space-y-6"}><Heading theme={theme} title={specialLunchNotice ? "Elegí un horario para cenar" : "Elegí un horario"} text={slotSummary} />{slotsLoading ? <Loading accent={accent} /> : slots.length ? <><div className="grid grid-cols-3 gap-3 sm:grid-cols-4">{slots.map((slot) => { const active = time === slot.time; return <button type="button" key={slot.time} aria-pressed={nocturno ? active : undefined} onClick={() => setTime(slot.time)} style={nocturno && active ? primaryStyle : selectedStyle(active)} className={cn(theme.slot, active ? cn(theme.slotActive, theme.slotActiveText) : theme.slotIdle)}>{slot.time}{slot.arrivesNextDay ? <span className="block text-[10px] font-medium">Día siguiente</span> : null}</button>; })}</div>{showDepartureNotice && departureNoticeSlot ? <p className={cn("text-xs leading-relaxed", theme.muted)}>Para la reserva de las {departureNoticeSlot.time}, la mesa debe desocuparse a las {departureNoticeSlot.departureTime}{departureDateLabel}.</p> : null}</> : <div className="space-y-4"><Notice theme={theme} title="Sin horarios" text={specialLunchNotice ? "No encontramos horarios disponibles para la cena. Para el almuerzo especial, contactanos por WhatsApp desde el aviso." : "No encontramos horarios para esta fecha. Probá con otro día."} />{whatsappCard}</div>}</section> : null}
 
       {step === 4 ? <section className={nocturno ? "space-y-4 sm:space-y-5" : "space-y-5"}><Heading theme={theme} title="Tus datos" text={detailsSummary} /><Field theme={theme} label="Nombre y apellido"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className={theme.input} autoComplete="name" /></Field><Field theme={theme} label="Teléfono"><input value={phone} onChange={(event) => setPhone(event.target.value)} className={theme.input} inputMode="tel" autoComplete="tel" /></Field>{profile.commentsEnabled ? <Field theme={theme} label="Comentarios (opcional)"><textarea value={notes} onChange={(event) => setNotes(event.target.value)} className={cn(theme.input, "min-h-24")} /></Field> : null}</section> : null}
 
