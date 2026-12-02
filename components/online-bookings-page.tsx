@@ -1,11 +1,13 @@
 "use client";
 import { Copy, ExternalLink, Save } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { dateOnly } from "../lib/argentina-date";
 import { bookingLogoUrl, DEFAULT_BOOKING_LOGO_APPEARANCE, type BookingLogoAppearance } from "../lib/public-booking-branding";
 import { FOODIE_THEME_LABEL, NOCTURNO_PALETTE, type PublicThemeKey } from "../lib/public-booking-theme";
+import type { SpecialService } from "../lib/types";
 import { WorkspaceShell } from "./workspace-shell";
 import { useWorkspace } from "./workspace-provider";
-import { SpecialServicesEditor, type SpecialService } from "./special-services-editor";
+import { SpecialServicesEditor, type SpecialServiceDraft } from "./special-services-editor";
 import { PublicBookingLogo } from "./public-booking-logo";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/v1";
 const PUBLIC_BOOKING_ORIGIN = process.env.NEXT_PUBLIC_PUBLIC_BOOKING_ORIGIN?.replace(/\/$/, "");
@@ -23,16 +25,41 @@ type ExceptionWindow = Omit<Window, "branchId" | "weekday" | "isEnabled">; type 
 type Settings = { isEnabled: boolean; coverImageUrl?: string | null; whatsappPhone?: string | null; accentColor: string; publicTheme: PublicThemeKey; publicLogoPath?: string | null; publicLogoSize?: BookingLogoAppearance["size"]; publicLogoBackground?: BookingLogoAppearance["background"]; publicLogoContrast?: BookingLogoAppearance["contrast"]; publicDisplayName?: string | null; showPublicName?: boolean; minAdvanceMinutes: number; maxAdvanceDays: number; minPartySize: number; maxPartySize: number; largePartyThreshold?: number | null; agencyPartyThreshold?: number | null };
 type Config = { restaurant: { slug: string; name: string; branches: { id: string; name: string; onlineBookingDurationMinutes: number }[] }; settings: Settings; bookingWindows: Window[]; exceptions: Exception[] };
 type UpdateSettings = (key: keyof Settings, value: string | boolean | number | null) => void;
-type Draft = { branchId: string; serviceDate: string; rows: SpecialService[]; savedRows: SpecialService[]; allRows: SpecialService[]; loading: boolean };
+type SpecialSelection = { branchId: string; serviceDate: string };
+type Draft = SpecialSelection & { rows: SpecialServiceDraft[]; allRows: SpecialService[]; status: "loading" | "ready" | "error" };
+function servicesOnDate(rows: SpecialService[], serviceDate: string) {
+  return rows.filter((row) => dateOnly(row.serviceDate) === serviceDate);
+}
 function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-2 text-sm font-semibold text-brand-ink"><span>{label}</span>{children}</label>; }
 
 export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "public" }) {
  const { token, currentUser } = useWorkspace(); const [config, setConfig] = useState<Config | null>(null); const [saving, setSaving] = useState(false); const [error, setError] = useState(""); const [saved, setSaved] = useState(false);
  const [uploadingLogo, setUploadingLogo] = useState(false);
- const [special, setSpecial] = useState<Draft>({ branchId: "", serviceDate: "", rows: [], savedRows: [], allRows: [], loading: false }); const [pending, setPending] = useState<Pick<Draft, "branchId" | "serviceDate"> | null>(null);
- const specialDirty = JSON.stringify(special.rows) !== JSON.stringify(special.savedRows);
+ const [special, setSpecial] = useState<Draft>({ branchId: "", serviceDate: "", rows: [], allRows: [], status: "ready" });
+ const [pending, setPending] = useState<SpecialSelection | null>(null);
+ const specialDirty = JSON.stringify(special.rows) !== JSON.stringify(servicesOnDate(special.allRows, special.serviceDate));
  useEffect(() => { if (!token) return; fetch(`${API_URL}/restaurant/online-booking`, { headers: { Authorization: `Bearer ${token}` } }).then(async r => { if (!r.ok) throw new Error("No se pudo cargar la configuración"); return r.json() as Promise<Config>; }).then(data => { const known = new Set((data.bookingWindows || []).map(x => `${x.branchId}:${x.weekday}:${x.service}`)); const defaults = data.restaurant.branches.flatMap(branch => days.flatMap((_, weekday) => services.map(service => ({ branchId: branch.id, weekday, service: service.key, isEnabled: false, startTime: service.startTime, endTime: service.endTime, intervalMin: 15 })).filter(x => !known.has(`${x.branchId}:${x.weekday}:${x.service}`)))); setConfig({ ...data, bookingWindows: [...(data.bookingWindows || []), ...defaults], exceptions: data.exceptions || [] }); setSpecial(x => x.branchId ? x : { ...x, branchId: data.restaurant.branches[0]?.id || "" }); }).catch(e => setError(e instanceof Error ? e.message : "No se pudo cargar")); }, [token]);
- useEffect(() => { if (!special.branchId) return; let active = true; setSpecial(x => ({ ...x, loading: true })); const query = new URLSearchParams({ branchId: special.branchId }); if (special.serviceDate) query.set("serviceDate", special.serviceDate); fetch(`${API_URL}/restaurant/online-booking/special-services?${query}`, { headers: { Authorization: `Bearer ${token}` } }).then(async r => { if (!r.ok) throw new Error("No se pudieron cargar los servicios especiales."); return r.json() as Promise<SpecialService[]>; }).then(rows => { if (active) setSpecial(x => ({ ...x, rows: x.serviceDate ? rows : [], savedRows: x.serviceDate ? rows : [], allRows: rows, loading: false })); }).catch(e => { if (active) { setError(e instanceof Error ? e.message : "No se pudieron cargar los servicios especiales."); setSpecial(x => ({ ...x, loading: false })); } }); return () => { active = false; }; }, [special.branchId, special.serviceDate, token]);
+ useEffect(() => {
+   if (mode !== "rules" || !token || !special.branchId) return;
+   const controller = new AbortController();
+   setSpecial(current => ({ ...current, status: "loading" }));
+   const query = new URLSearchParams({ branchId: special.branchId });
+   fetch(`${API_URL}/restaurant/online-booking/special-services?${query}`, {
+     headers: { Authorization: `Bearer ${token}` },
+     signal: controller.signal
+   })
+     .then(async response => {
+       if (!response.ok) throw new Error("No se pudieron cargar los servicios especiales.");
+       const allRows = await response.json() as SpecialService[];
+       if (!controller.signal.aborted) setSpecial(current => ({
+         ...current, allRows, rows: servicesOnDate(allRows, current.serviceDate), status: "ready"
+       }));
+     })
+     .catch(() => {
+       if (!controller.signal.aborted) setSpecial(current => ({ ...current, status: "error" }));
+     });
+   return () => controller.abort();
+ }, [mode, special.branchId, token]);
  const update: UpdateSettings = (key, value) => {
    setConfig(c => c ? { ...c, settings: { ...c.settings, [key]: value } } : c);
    setSaved(false);
@@ -76,14 +103,28 @@ export function OnlineBookingsPage({ mode = "public" }: { mode?: "rules" | "publ
      throw new Error(typeof body?.message === "string" ? body.message : "No se pudieron guardar los servicios especiales.");
    }
    const rows = await response.json() as SpecialService[];
-   setSpecial(current => ({ ...current, rows, savedRows: rows }));
+   setSpecial(current => ({
+     ...current,
+     rows,
+     allRows: [...current.allRows.filter(row => dateOnly(row.serviceDate) !== special.serviceDate), ...rows]
+   }));
  };
  const save = async () => { if (!config) return; setSaving(true); setSaved(false); setError(""); try { await saveSpecial(); const r = await fetch(`${API_URL}/restaurant/online-booking`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...config.settings, branchDurations: config.restaurant.branches.map(x => ({ branchId: x.id, durationMinutes: x.onlineBookingDurationMinutes })), bookingWindows: config.bookingWindows, exceptions: config.exceptions }) }); if (!r.ok) { const body = await r.json().catch(() => null); throw new Error(typeof body?.message === "string" ? body.message : "No se pudo guardar"); } setConfig(await r.json()); setSaved(true); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar"); } finally { setSaving(false); } };
- const select = (next: Pick<Draft, "branchId" | "serviceDate">) => { if (next.branchId === special.branchId && next.serviceDate === special.serviceDate) return; if (specialDirty) setPending(next); else setSpecial(x => ({ ...x, ...next })); };
- const continueAfterSave = async () => { if (!pending) return; setSaving(true); try { await saveSpecial(); setSpecial(x => ({ ...x, ...pending })); setPending(null); } catch (e) { setError(e instanceof Error ? e.message : "No se pudieron guardar los servicios especiales."); } finally { setSaving(false); } };
+ const changeSelection = (next: SpecialSelection) => {
+   setSpecial(current => next.branchId === current.branchId
+     ? { ...current, ...next, rows: servicesOnDate(current.allRows, next.serviceDate) }
+     : { ...next, rows: [], allRows: [], status: "loading" });
+   setPending(null);
+ };
+ const select = (next: SpecialSelection) => {
+   if (saving || (next.branchId === special.branchId && next.serviceDate === special.serviceDate)) return;
+   if (specialDirty) setPending(next);
+   else changeSelection(next);
+ };
+ const continueAfterSave = async () => { if (!pending) return; setSaving(true); try { await saveSpecial(); changeSelection(pending); } catch (e) { setError(e instanceof Error ? e.message : "No se pudieron guardar los servicios especiales."); } finally { setSaving(false); } };
  const title = mode === "rules" ? "Reservas" : "Reservas online"; const publicUrl = useMemo(() => config ? (PUBLIC_BOOKING_ORIGIN ? `${PUBLIC_BOOKING_ORIGIN}/${config.restaurant.slug}` : `${window.location.origin}/reservar/${config.restaurant.slug}`) : "", [config]);
  if (currentUser?.role !== "restaurant_owner") return <WorkspaceShell title={title} description="Configuración"><p>No tenés permiso para editar esta configuración.</p></WorkspaceShell>; if (!config) return <WorkspaceShell title={title} description="Configuración"><p>{error || "Cargando configuración..."}</p></WorkspaceShell>;
- return <WorkspaceShell title={title} description="Horarios y reglas compartidos por panel, web y WhatsApp."><div className="space-y-6">{mode === "public" ? <Public config={config} url={publicUrl} update={update} uploadLogo={uploadLogo} brandingBusy={saving || uploadingLogo} /> : <><Rules settings={config.settings} update={update}/><Schedules branches={config.restaurant.branches} windows={config.bookingWindows} update={updateWindow}/><SpecialServicesEditor branches={config.restaurant.branches} branchId={special.branchId} serviceDate={special.serviceDate} rows={special.rows} dirty={specialDirty} loading={special.loading} onBranchChange={branchId => select({ branchId, serviceDate: special.serviceDate })} onDateChange={serviceDate => select({ branchId: special.branchId, serviceDate })} onRowsChange={rows => setSpecial(x => ({ ...x, rows }))}/><Exceptions branches={config.restaurant.branches} values={config.exceptions} add={addException} update={updateException} remove={removeException}/></>}<div className="flex items-center justify-end gap-4"><p className="text-sm font-semibold text-emerald-700">{saved ? "Cambios guardados" : ""}</p><button disabled={saving || special.loading || uploadingLogo} onClick={() => void save()} className="inline-flex items-center gap-2 rounded-full bg-brand-orange px-6 py-3 font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "Guardando..." : "Guardar cambios"}</button></div>{error ? <p className="text-sm text-red-600">{error}</p> : null}</div>{pending ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl"><h2 className="text-lg font-extrabold">Hay cambios sin guardar</h2><p className="mt-2 text-sm text-neutral-600">Guardalos antes de cambiar de sede o fecha para no perderlos.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setPending(null)} className="rounded-full border px-4 py-2 font-bold">Cancelar</button><button onClick={() => { setSpecial(x => ({ ...x, ...pending })); setPending(null); }} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-700">Descartar</button><button disabled={saving} onClick={() => void continueAfterSave()} className="rounded-full bg-brand-orange px-4 py-2 font-bold text-white">Guardar y continuar</button></div></div></div> : null}</WorkspaceShell>;
+ return <WorkspaceShell title={title} description="Horarios y reglas compartidos por panel, web y WhatsApp."><div className="space-y-6">{mode === "public" ? <Public config={config} url={publicUrl} update={update} uploadLogo={uploadLogo} brandingBusy={saving || uploadingLogo} /> : <><Rules settings={config.settings} update={update}/><Schedules branches={config.restaurant.branches} windows={config.bookingWindows} update={updateWindow}/><SpecialServicesEditor branches={config.restaurant.branches} branchId={special.branchId} serviceDate={special.serviceDate} rows={special.rows} allRows={special.allRows} dirty={specialDirty} saving={saving} status={special.status} onBranchChange={branchId => select({ branchId, serviceDate: special.serviceDate })} onDateChange={serviceDate => select({ branchId: special.branchId, serviceDate })} onRowsChange={rows => setSpecial(x => ({ ...x, rows }))}/><Exceptions branches={config.restaurant.branches} values={config.exceptions} add={addException} update={updateException} remove={removeException}/></>}<div className="flex items-center justify-end gap-4"><p className="text-sm font-semibold text-emerald-700">{saved ? "Cambios guardados" : ""}</p><button disabled={saving || special.status === "loading" || uploadingLogo} onClick={() => void save()} className="inline-flex items-center gap-2 rounded-full bg-brand-orange px-6 py-3 font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "Guardando..." : "Guardar cambios"}</button></div>{error ? <p className="text-sm text-red-600">{error}</p> : null}</div>{pending ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl"><h2 className="text-lg font-extrabold">Hay cambios sin guardar</h2><p className="mt-2 text-sm text-neutral-600">Guardalos antes de cambiar de sede o fecha para no perderlos.</p><div className="mt-5 flex justify-end gap-2"><button disabled={saving} onClick={() => setPending(null)} className="rounded-full border px-4 py-2 font-bold">Cancelar</button><button disabled={saving} onClick={() => changeSelection(pending)} className="rounded-full border border-red-200 px-4 py-2 font-bold text-red-700">Descartar</button><button disabled={saving} onClick={() => void continueAfterSave()} className="rounded-full bg-brand-orange px-4 py-2 font-bold text-white">Guardar y continuar</button></div></div></div> : null}</WorkspaceShell>;
 }
 function Public({ config, url, update, uploadLogo, brandingBusy }: { config: Config; url: string; update: UpdateSettings; uploadLogo: (file: File) => Promise<void>; brandingBusy: boolean }) {
   const theme = config.settings.publicTheme || "classic";
